@@ -1,0 +1,2639 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>سیستم مدیریت بارنامه IMS</title>
+<style>
+/* ===== استایل لاگین ===== */
+#login-overlay {
+  position: fixed; inset: 0;
+  background: linear-gradient(135deg, #1a237e 0%, #283593 50%, #1565c0 100%);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 9999;
+  font-family: Tahoma, sans-serif;
+  direction: rtl;
+}
+.login-box {
+  background: #fff;
+  border-radius: 12px;
+  padding: 40px 36px;
+  width: 340px;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+  text-align: center;
+}
+.login-logo { max-height: 70px; margin-bottom: 16px; }
+.login-title { font-size: 18px; font-weight: bold; color: #1a237e; margin-bottom: 4px; }
+.login-sub { font-size: 12px; color: #777; margin-bottom: 28px; }
+.login-field {
+  width: 100%; padding: 10px 12px;
+  border: 1.5px solid #ddd; border-radius: 7px;
+  font-family: Tahoma; font-size: 13px;
+  margin-bottom: 14px; box-sizing: border-box;
+  direction: rtl; text-align: right;
+  outline: none; transition: border 0.2s;
+}
+.login-field:focus { border-color: #1565c0; }
+.login-btn {
+  width: 100%; padding: 11px;
+  background: #1565c0; color: #fff;
+  border: none; border-radius: 7px;
+  font-family: Tahoma; font-size: 14px; font-weight: bold;
+  cursor: pointer; transition: background 0.2s;
+}
+.login-btn:hover { background: #0d47a1; }
+.login-error {
+  color: #c62828; font-size: 12px;
+  margin-top: 10px; min-height: 18px;
+}
+
+/* ===== پنل مدیریت کاربران ===== */
+#admin-panel {
+  display: none;
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.6);
+  z-index: 8888;
+  align-items: center; justify-content: center;
+  font-family: Tahoma; direction: rtl;
+}
+#admin-panel.open { display: flex; }
+.admin-box {
+  background: #fff; border-radius: 10px;
+  width: 600px; max-height: 80vh;
+  display: flex; flex-direction: column;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+  overflow: hidden;
+}
+.admin-header {
+  background: #1a237e; color: #fff;
+  padding: 14px 20px; font-size: 15px; font-weight: bold;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.admin-close {
+  cursor: pointer; font-size: 20px; background: none;
+  border: none; color: #fff; line-height: 1;
+}
+.admin-body { padding: 20px; overflow-y: auto; flex: 1; }
+.admin-section-title { font-weight: bold; font-size: 13px; margin-bottom: 10px; color: #333; border-bottom: 1px solid #eee; padding-bottom: 6px; }
+.add-user-form { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+.add-user-form input, .add-user-form select {
+  flex: 1; min-width: 100px; padding: 7px 10px;
+  border: 1.5px solid #ddd; border-radius: 6px;
+  font-family: Tahoma; font-size: 12px; direction: rtl;
+}
+.add-user-form input:focus, .add-user-form select:focus { border-color: #1565c0; outline: none; }
+.btn-add-user {
+  padding: 7px 16px; background: #2e7d32; color: #fff;
+  border: none; border-radius: 6px; font-family: Tahoma;
+  font-size: 12px; font-weight: bold; cursor: pointer; white-space: nowrap;
+}
+.btn-add-user:hover { background: #1b5e20; }
+.users-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.users-table th { background: #f5f5f5; padding: 8px; border: 1px solid #ddd; text-align: center; font-weight: bold; }
+.users-table td { padding: 7px 8px; border: 1px solid #eee; text-align: center; }
+.users-table tr:hover td { background: #fafafa; }
+.btn-del { padding: 3px 10px; background: #c62828; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-family: Tahoma; font-size: 11px; }
+.btn-del:hover { background: #b71c1c; }
+.btn-chpw { padding: 3px 10px; background: #e65100; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-family: Tahoma; font-size: 11px; margin-right: 4px; }
+.badge-admin { background: #1a237e; color: #fff; padding: 2px 8px; border-radius: 10px; font-size: 10px; }
+.badge-user { background: #546e7a; color: #fff; padding: 2px 8px; border-radius: 10px; font-size: 10px; }
+.admin-msg { font-size: 12px; min-height: 18px; margin-top: 6px; }
+.admin-msg.ok { color: #2e7d32; }
+.admin-msg.err { color: #c62828; }
+
+/* ===== نوار بالا ===== */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: Tahoma, sans-serif; background: #b0bec5; direction: rtl; }
+
+/* ===== هدر سه‌لایه ===== */
+#user-info-bar {
+  display: none;
+  flex-direction: column;
+  font-family: Tahoma;
+  direction: rtl;
+}
+#user-info-bar.visible { display: flex; }
+
+/* لایه ۱: نوار کاربر */
+.hdr-top {
+  display: flex; align-items: center; padding: 7px 18px;
+  background: #0d131b; border-bottom: 1px solid rgba(255,255,255,0.04); gap: 10px;
+}
+.hdr-logo { display: flex; align-items: center; gap: 9px; }
+.hdr-logo-icon {
+  width: 28px; height: 28px; border-radius: 7px;
+  background: #e65100; display: flex; align-items: center; justify-content: center;
+}
+.hdr-logo-text { font-size: 13px; font-weight: bold; color: #eceff1; letter-spacing: .3px; }
+.hdr-logo-text em { color: #e65100; font-style: normal; }
+.hdr-vsep { width: 1px; height: 16px; background: rgba(255,255,255,0.08); }
+.hdr-sys-label { font-size: 10px; color: #455a64; letter-spacing: .5px; }
+.hdr-spacer { flex: 1; }
+.hdr-user-pill {
+  display: flex; align-items: center; gap: 8px;
+  background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.07);
+  border-radius: 30px; padding: 4px 12px 4px 6px;
+}
+.hdr-avatar {
+  width: 24px; height: 24px; border-radius: 50%; background: #e65100;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10px; font-weight: bold; color: #fff;
+}
+#logged-username { font-size: 11px; font-weight: bold; color: #cfd8dc; }
+#logged-yard {
+  font-size: 9px; background: rgba(79,195,247,0.12); color: #4fc3f7;
+  padding: 1px 7px; border-radius: 6px; border: 1px solid rgba(79,195,247,0.2);
+}
+.hdr-top-btn {
+  padding: 4px 11px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.08);
+  background: transparent; color: #78909c; font-size: 10px; cursor: pointer;
+  font-family: Tahoma; transition: all .15s; white-space: nowrap;
+}
+.hdr-top-btn:hover { background: rgba(255,255,255,0.07); color: #cfd8dc; }
+.btn-logout {
+  padding: 4px 11px; border-radius: 20px; border: 1px solid rgba(229,57,53,0.3);
+  background: transparent; color: #ef9a9a; font-size: 10px; cursor: pointer;
+  font-family: Tahoma; font-weight: bold; transition: all .15s;
+}
+.btn-logout:hover { background: rgba(229,57,53,0.12); }
+.btn-manage {
+  padding: 4px 11px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.08);
+  background: transparent; color: #78909c; font-size: 10px; cursor: pointer;
+  font-family: Tahoma; transition: all .15s;
+}
+.btn-manage:hover { background: rgba(255,255,255,0.07); color: #cfd8dc; }
+
+/* لایه ۲: بارنامه + دکل */
+.hdr-mid {
+  display: flex; align-items: center; padding: 10px 18px;
+  gap: 14px; border-bottom: 1px solid rgba(255,255,255,0.04);
+  background: #111820;
+}
+.hdr-barno-card {
+  display: flex; align-items: center; gap: 12px;
+  background: rgba(230,81,0,0.08); border: 1px solid rgba(230,81,0,0.2);
+  border-radius: 10px; padding: 8px 16px; min-width: 185px; flex-shrink: 0;
+}
+.hdr-barno-icon {
+  width: 36px; height: 36px; border-radius: 8px;
+  background: rgba(230,81,0,0.15); display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.hdr-barno-lbl { font-size: 9px; color: #bf360c; letter-spacing: .8px; }
+.hdr-barno-num { font-size: 24px; font-weight: bold; color: #ff8a65; line-height: 1.1; }
+.hdr-barno-badge {
+  display: inline-block; font-size: 9px; color: #ff8a65;
+  background: rgba(230,81,0,0.15); padding: 1px 7px;
+  border-radius: 4px; margin-top: 2px;
+}
+.hdr-rig-zone {
+  display: flex; align-items: center; gap: 10px;
+  background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.07);
+  border-radius: 10px; padding: 8px 14px; flex: 1;
+}
+.hdr-rig-lbl { font-size: 10px; color: #455a64; white-space: nowrap; }
+#rig-select {
+  font-family: Tahoma; font-size: 11px; padding: 6px 10px;
+  border-radius: 7px; border: 1px solid rgba(255,255,255,0.1);
+  background: #1a2535; color: #b0bec5; flex: 1; outline: none; cursor: pointer;
+}
+#rig-select option { background: #1a2535; }
+.hdr-rig-mini { display: flex; gap: 5px; }
+.hdr-rmb {
+  width: 30px; height: 30px; border-radius: 7px;
+  border: 1px solid rgba(255,255,255,0.08); background: rgba(255,255,255,0.03);
+  color: #546e7a; font-size: 14px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; transition: all .15s;
+  font-family: Tahoma;
+}
+.hdr-rmb:hover { transform: scale(1.1); }
+.hdr-rmb.blue:hover { background: rgba(2,119,189,0.2); border-color: #0288d1; color: #4fc3f7; }
+.hdr-rmb.purple:hover { background: rgba(123,31,162,0.2); border-color: #7b1fa2; color: #ce93d8; }
+.hdr-rmb.red:hover { background: rgba(183,28,28,0.2); border-color: #b71c1c; color: #ef9a9a; }
+
+/* لایه ۳: دکمه‌های عملیات */
+.toolbar {
+  display: flex; align-items: center; padding: 10px 18px;
+  gap: 4px; flex-wrap: wrap; background: #0d131b;
+}
+.hdr-grp {
+  display: flex; align-items: center; gap: 5px;
+  padding-left: 12px; margin-left: 8px;
+  border-left: 1px solid rgba(255,255,255,0.06);
+  position: relative;
+}
+.hdr-grp:last-child { border-left: none; padding-left: 0; margin-left: 0; }
+.hdr-grp-label {
+  font-size: 9px; color: #37474f; letter-spacing: .6px;
+  white-space: nowrap; margin-left: 4px; align-self: center;
+}
+.toolbar button {
+  display: flex; align-items: center; gap: 4px;
+  padding: 7px 13px; border-radius: 8px; border: none;
+  font-family: Tahoma; font-size: 11px; font-weight: bold;
+  cursor: pointer; transition: all .15s; white-space: nowrap; color: #fff;
+}
+.toolbar button:hover { filter: brightness(1.2); transform: translateY(-1px); }
+.toolbar button:active { transform: translateY(0); }
+.btn-new { background: #bf360c; }
+.btn-add-row { background: #33691e; }
+.btn-print { background: #1b5e20; }
+.btn-archive { background: #004d40; }
+.btn-stats { background: #0d47a1; }
+.btn-notif { background: #1c2a35; border: 1px solid rgba(255,255,255,0.08) !important; position: relative; }
+.btn-settings { background: #311b92; }
+.btn-add-rig { background: transparent; border: 1px solid rgba(2,119,189,0.3) !important; color: #4fc3f7 !important; }
+.btn-edit-rig { background: transparent; border: 1px solid rgba(123,31,162,0.3) !important; color: #ce93d8 !important; }
+.btn-del-rig { background: transparent; border: 1px solid rgba(183,28,28,0.3) !important; color: #ef9a9a !important; }
+.btn-add-rig:hover { background: rgba(2,119,189,0.15) !important; }
+.btn-edit-rig:hover { background: rgba(123,31,162,0.15) !important; }
+.btn-del-rig:hover { background: rgba(183,28,28,0.15) !important; }
+
+#print-version-select {
+  font-family: Tahoma; font-size: 10px; padding: 6px 8px;
+  border-radius: 7px; border: 1px solid rgba(255,255,255,0.08);
+  background: #1a2535; color: #78909c; outline: none; cursor: pointer; max-width: 110px;
+}
+#print-version-select option { background: #1a2535; }
+
+.barno-display { display: none; }
+
+.page { 
+  width: 29.7cm; 
+  margin: 10px auto; 
+  background: #fff;
+}
+
+/* کل بارنامه */
+.form {
+  width: 100%;
+  border: 2px solid #000;
+  font-size: 10.5px;
+  font-family: Tahoma;
+}
+
+/* جدول اصلی */
+table { border-collapse: collapse; width: 100%; }
+td, th { border: 1px solid #000; padding: 2px 4px; vertical-align: middle; }
+
+/* ردیف اول: عنوان + لوگو */
+.row-title {
+  display: flex;
+  flex-direction: row-reverse;
+  border-bottom: 2px solid #000;
+  height: 80px;
+}
+.title-center {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  margin-left: 140px;
+}
+.title-main { font-size: 17px; font-weight: bold; letter-spacing: 0.5px; }
+.title-sub { font-size: 13px; font-weight: bold; margin-top: 4px; color: #333; }
+.logo-box {
+  width: 140px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 6px;
+  background: #fff;
+}
+.logo-box img { max-height: 72px; max-width: 130px; object-fit: contain; }
+
+/* ردیف دوم: شماره بارنامه */
+.row-barno {
+  display: flex;
+  border-bottom: 1px solid #000;
+  height: 55px;
+}
+.cell-barno {
+  min-width: 130px;
+  border-left: 1px solid #000;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 3px 6px;
+}
+.barno-label { font-weight: bold; font-size: 10px; }
+.barno-value { 
+  font-size: 20px; 
+  font-weight: bold; 
+  color: #cc0000;
+  direction: ltr;
+  text-align: center;
+}
+.cell-date {
+  width: 90px;
+  border-left: 1px solid #000;
+  padding: 3px 6px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  font-size: 10px;
+}
+.cell-vehicle {
+  flex: 1;
+  border-left: 1px solid #000;
+  padding: 3px 8px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 10.5px;
+}
+.cell-place {
+  width: 130px;
+  border-left: 1px solid #000;
+  padding: 3px 6px;
+  font-size: 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+}
+.cell-place2 {
+  width: 120px;
+  border-left: 1px solid #000;
+  padding: 3px 6px;
+  font-size: 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+}
+.cell-recv-unit {
+  width: 100px;
+  padding: 3px 6px;
+  font-size: 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+/* ردیف سوم: عنوان مشخصات */
+.row-veh-title {
+  border-bottom: 1px solid #000;
+  padding: 3px 8px;
+  font-weight: bold;
+  font-size: 11px;
+  text-align: right;
+  background: #fafafa;
+}
+
+/* جدول کالا */
+.goods-table { width: 100%; border-collapse: collapse; }
+.goods-table th, .goods-table td {
+  border: 1px solid #000;
+  text-align: center;
+  padding: 1px 2px;
+  font-family: Tahoma;
+}
+.goods-table th { font-size: 10px; background: #f5f5f5; }
+.goods-table td { font-size: 10px; height: 30px; }
+.goods-table td input {
+  width: 100%;
+  border: none;
+  background: transparent;
+  text-align: center;
+  font-size: 10px;
+  font-family: Tahoma;
+  outline: none;
+  direction: rtl;
+}
+.goods-table td input:focus { background: #fffde7; }
+.th-desc { text-align: center; }
+
+/* ردیف ملاحظات */
+.row-note {
+  border-top: 1px solid #000;
+  border-bottom: 1px solid #000;
+  padding: 3px 8px;
+  min-height: 26px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10.5px;
+}
+
+/* ردیف پاورقی */
+.row-footer {
+  display: flex;
+  border-top: 1.5px solid #000;
+  min-height: 110px;
+  width: 100%;
+}
+.footer-col {
+  flex: 1 1 0;
+  min-width: 0;
+  border-left: 1px solid #000;
+  padding: 5px 6px;
+  font-size: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  box-sizing: border-box;
+}
+.footer-col:last-child { border-left: none; }
+.footer-col-title {
+  font-weight: bold;
+  font-size: 10.5px;
+  border-bottom: 1px solid #ccc;
+  padding-bottom: 3px;
+  margin-bottom: 3px;
+  white-space: normal;
+  word-break: break-word;
+}
+
+/* ردیف توزیع نسخ */
+.row-distrib {
+  border-top: 1px solid #000;
+  border-bottom: 1px solid #000;
+  padding: 3px 8px;
+  font-size: 10px;
+  display: flex;
+  justify-content: space-between;
+  background: #fafafa;
+}
+
+/* فیلدهای ورودی */
+input[type=text] {
+  border: none;
+  border-bottom: 1px dotted #999;
+  background: transparent;
+  font-family: Tahoma;
+  font-size: 10px;
+  direction: rtl;
+  outline: none;
+  padding: 0 2px;
+}
+input[type=text]:focus { background: #fffde7; border-bottom: 1px solid #2196F3; }
+input[type=checkbox] { width: 13px; height: 13px; cursor: pointer; }
+
+.lbl { font-weight: bold; white-space: nowrap; }
+.frow { display: flex; align-items: center; gap: 3px; }
+
+/* کد مرجع */
+.code-ref {
+  position: absolute;
+  top: 0; left: 0;
+  font-size: 9px;
+  color: #cc3300;
+  font-weight: bold;
+  padding: 2px 4px;
+}
+
+.form-wrap { position: relative; }
+
+.btn-archive { background: #00695c; color: #fff; }
+.btn-stats { background: #1565c0; color: #fff; }
+.btn-notif { background: #37474f; color: #fff; position:relative; }
+.btn-add-row { background: #558b2f; color: #fff; }
+.btn-settings { background: #4527a0; color: #fff; }
+.autosave-ind { position:fixed; bottom:12px; left:12px; background:#2e7d32; color:#fff; padding:5px 12px; border-radius:20px; font-size:11px; font-family:Tahoma; display:none; z-index:9000; box-shadow:0 2px 8px rgba(0,0,0,.3); }
+.autosave-ind.error { background:#c62828; }
+
+/* ===== پنل آمار ===== */
+#stats-panel { display:none; position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:8891; align-items:center; justify-content:center; font-family:Tahoma; direction:rtl; }
+#stats-panel.open { display:flex; }
+.stats-box { background:#fff; border-radius:10px; width:740px; max-height:88vh; display:flex; flex-direction:column; box-shadow:0 10px 40px rgba(0,0,0,.4); overflow:hidden; }
+.stats-header { background:#1565c0; color:#fff; padding:12px 20px; font-size:15px; font-weight:bold; display:flex; justify-content:space-between; align-items:center; }
+.stats-body { padding:20px; overflow-y:auto; flex:1; }
+.stats-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+.stats-card { background:#f5f5f5; border-radius:8px; padding:14px; }
+.stats-card-title { font-weight:bold; font-size:12px; color:#555; margin-bottom:10px; border-bottom:1px solid #ddd; padding-bottom:6px; }
+.stats-total { font-size:36px; font-weight:bold; color:#1565c0; text-align:center; padding:10px 0; }
+.stats-total-label { font-size:12px; color:#777; text-align:center; }
+.stats-bar-row { display:flex; align-items:center; gap:8px; margin-bottom:7px; font-size:11px; }
+.stats-bar { height:14px; background:#1565c0; border-radius:3px; min-width:4px; transition:width .4s; }
+.stats-bar-label { min-width:90px; text-align:right; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.stats-bar-cnt { min-width:28px; text-align:left; font-weight:bold; color:#333; }
+
+/* ===== پنل نوتیف ===== */
+#notif-panel { display:none; position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:8892; align-items:flex-start; justify-content:flex-end; font-family:Tahoma; direction:rtl; padding-top:45px; padding-left:16px; }
+#notif-panel.open { display:flex; }
+.notif-box { background:#fff; border-radius:10px; width:360px; max-height:75vh; display:flex; flex-direction:column; box-shadow:0 8px 30px rgba(0,0,0,.35); overflow:hidden; }
+.notif-header { background:#37474f; color:#fff; padding:10px 16px; font-size:14px; font-weight:bold; display:flex; justify-content:space-between; align-items:center; }
+.notif-body { overflow-y:auto; flex:1; }
+.notif-item { padding:10px 14px; border-bottom:1px solid #f0f0f0; font-size:12px; }
+.notif-item.unread { background:#e8f5e9; }
+.notif-from { font-size:10px; color:#888; margin-bottom:3px; }
+.notif-msg { color:#222; }
+.notif-time { font-size:10px; color:#aaa; margin-top:3px; direction:ltr; }
+.notif-empty { padding:30px; text-align:center; color:#aaa; font-size:13px; }
+.notif-send-form { padding:12px; border-top:1px solid #eee; display:flex; flex-direction:column; gap:8px; }
+.notif-send-form select, .notif-send-form input { padding:7px; border:1.5px solid #ddd; border-radius:6px; font-family:Tahoma; font-size:12px; direction:rtl; }
+.notif-send-form button { padding:7px; background:#37474f; color:#fff; border:none; border-radius:6px; cursor:pointer; font-family:Tahoma; font-size:12px; }
+
+/* ===== پنل لاگ (admin) ===== */
+#log-panel { display:none; position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:8893; align-items:center; justify-content:center; font-family:Tahoma; direction:rtl; }
+#log-panel.open { display:flex; }
+.log-box { background:#fff; border-radius:10px; width:700px; max-height:85vh; display:flex; flex-direction:column; box-shadow:0 10px 40px rgba(0,0,0,.4); overflow:hidden; }
+.log-header { background:#212121; color:#fff; padding:12px 20px; font-size:15px; font-weight:bold; display:flex; justify-content:space-between; align-items:center; }
+.log-table { width:100%; border-collapse:collapse; font-size:11px; }
+.log-table th { background:#f5f5f5; padding:7px; border:1px solid #ddd; text-align:center; position:sticky; top:0; }
+.log-table td { padding:6px 8px; border:1px solid #eee; text-align:center; }
+
+/* ===== کتابچه کالا ===== */
+.catalog-suggest { position:absolute; background:#fff; border:1px solid #ccc; border-radius:6px; z-index:9500; min-width:220px; box-shadow:0 4px 16px rgba(0,0,0,.2); max-height:180px; overflow-y:auto; }
+.catalog-item { padding:7px 12px; cursor:pointer; font-size:12px; font-family:Tahoma; direction:rtl; }
+.catalog-item:hover, .catalog-item.active { background:#e3f2fd; }
+
+/* ===== پیش‌نمایش بارنامه در آرشیو ===== */
+.archive-preview-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,.7); z-index:9999; align-items:center; justify-content:center; }
+.archive-preview-overlay.open { display:flex; }
+.archive-preview-box { background:#fff; width:95vw; max-width:1100px; max-height:92vh; border-radius:10px; overflow:hidden; display:flex; flex-direction:column; }
+.archive-preview-header { background:#333; color:#fff; padding:10px 16px; display:flex; justify-content:space-between; align-items:center; font-family:Tahoma; font-size:13px; }
+.archive-preview-header button { background:none; border:1px solid #aaa; color:#fff; padding:4px 12px; border-radius:4px; cursor:pointer; font-family:Tahoma; font-size:11px; margin-right:8px; }
+.archive-preview-content { overflow-y:auto; flex:1; padding:16px; background:#ccc; }
+
+/* ===== تغییر رمز توسط کاربر ===== */
+#change-pw-panel { display:none; position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:9001; align-items:center; justify-content:center; font-family:Tahoma; direction:rtl; }
+#change-pw-panel.open { display:flex; }
+.change-pw-box { background:#fff; border-radius:10px; width:340px; padding:24px; box-shadow:0 10px 40px rgba(0,0,0,.4); }
+.change-pw-title { font-size:15px; font-weight:bold; color:#333; margin-bottom:16px; }
+.change-pw-field { width:100%; padding:9px 12px; border:1.5px solid #ddd; border-radius:6px; font-family:Tahoma; font-size:12px; margin-bottom:10px; box-sizing:border-box; direction:rtl; outline:none; }
+.change-pw-field:focus { border-color:#1565c0; }
+.change-pw-btn { width:100%; padding:10px; background:#1565c0; color:#fff; border:none; border-radius:6px; font-family:Tahoma; font-size:13px; font-weight:bold; cursor:pointer; }
+.change-pw-msg { font-size:12px; min-height:18px; margin-top:8px; }
+
+/* ===== جستجوی پیشرفته آرشیو ===== */
+.arch-adv-search { padding:10px 16px; background:#fafafa; border-bottom:1px solid #eee; display:none; flex-wrap:wrap; gap:8px; align-items:flex-end; }
+.arch-adv-search.open { display:flex; }
+.arch-adv-search label { font-size:11px; font-weight:bold; color:#555; display:flex; flex-direction:column; gap:3px; }
+.arch-adv-search input { padding:5px 8px; border:1px solid #ddd; border-radius:4px; font-family:Tahoma; font-size:11px; direction:rtl; width:110px; }
+
+/* ===== پنل آرشیو ===== */
+#archive-panel {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0,0,0,0.6); z-index: 8889;
+  align-items: center; justify-content: center;
+  font-family: Tahoma; direction: rtl;
+}
+#archive-panel.open { display: flex; }
+.archive-box {
+  background: #fff; border-radius: 12px;
+  width: 900px; max-height: 88vh;
+  display: flex; flex-direction: column;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.5); overflow: hidden;
+}
+.archive-header {
+  background: linear-gradient(135deg,#004d40,#00695c);
+  color: #fff; padding: 14px 20px;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.archive-search {
+  padding: 10px 14px; background: #f8f9fa;
+  border-bottom: 1px solid #e8e8e8; display: flex; gap: 8px; align-items: center;
+}
+.archive-search input, .archive-search select {
+  padding: 7px 10px; border: 1.5px solid #e0e0e0; border-radius: 7px;
+  font-family: Tahoma; font-size: 12px; direction: rtl; outline: none;
+  transition: border-color .2s;
+}
+.archive-search input:focus, .archive-search select:focus { border-color: #00695c; box-shadow: 0 0 0 3px rgba(0,105,92,0.08); }
+.archive-search button {
+  padding: 7px 14px; background: #00695c; color: #fff;
+  border: none; border-radius: 7px; font-family: Tahoma; font-size: 11px;
+  cursor: pointer; transition: all .15s; font-weight: bold;
+}
+.archive-search button:hover { filter: brightness(1.1); }
+.archive-body { padding: 0; overflow-y: auto; flex: 1; }
+.archive-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+.archive-table th {
+  background: #f0f4f8; padding: 9px 8px; border-bottom: 2px solid #e0e0e0;
+  border-right: 1px solid #e8e8e8; text-align: center; font-weight: bold;
+  color: #555; position: sticky; top: 0; z-index: 1;
+}
+.archive-table td { padding: 7px 8px; border-bottom: 1px solid #f0f0f0; border-right: 1px solid #f5f5f5; text-align: center; }
+.archive-table tbody tr:hover td { background: #e8f5e9; }
+.archive-table tr[data-status="confirmed"] td { background: #f1f8e9; }
+.archive-table tr[data-status="pending_confirm"] td { background: #fff8e1; }
+.archive-table tr[data-status="sent"] td { background: #e3f2fd; }
+.btn-load-archive { padding: 4px 10px; background: #1565c0; color: #fff; border: none; border-radius: 5px; cursor: pointer; font-family: Tahoma; font-size: 10px; font-weight: bold; }
+.btn-del-archive { padding: 4px 8px; background: #c62828; color: #fff; border: none; border-radius: 5px; cursor: pointer; font-family: Tahoma; font-size: 10px; font-weight: bold; }
+.archive-empty { padding: 50px; text-align: center; color: #bbb; font-size: 14px; }
+/* فیلتر وضعیت */
+.arch-sf-btn {
+  padding: 4px 10px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.25);
+  background: transparent; color: rgba(255,255,255,0.7); font-size: 10px;
+  cursor: pointer; font-family: Tahoma; transition: all .15s; white-space: nowrap;
+}
+.arch-sf-btn:hover { background: rgba(255,255,255,0.15); color: #fff; }
+.arch-sf-active { background: rgba(255,255,255,0.2) !important; color: #fff !important; border-color: rgba(255,255,255,0.5) !important; }
+
+/* ===== پنل تنظیمات ===== */
+#settings-panel {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0,0,0,0.6); z-index: 8890;
+  align-items: center; justify-content: center;
+  font-family: Tahoma; direction: rtl;
+}
+#settings-panel.open { display: flex; }
+.settings-box {
+  background: #fff; border-radius: 10px;
+  width: 420px; max-height: 90vh;
+  display: flex; flex-direction: column;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.4); overflow: hidden;
+}
+.settings-header {
+  background: #4527a0; color: #fff;
+  padding: 12px 20px; font-size: 15px; font-weight: bold;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.settings-body { padding: 20px; overflow-y: auto; flex: 1; }
+.settings-section { margin-bottom: 20px; }
+.settings-section-title {
+  font-weight: bold; font-size: 13px; color: #4527a0;
+  border-bottom: 2px solid #ede7f6; padding-bottom: 6px; margin-bottom: 14px;
+}
+.settings-row {
+  display: flex; align-items: center; gap: 10px;
+  margin-bottom: 12px; font-size: 12px;
+}
+.settings-row label { min-width: 110px; font-weight: bold; color: #333; }
+.settings-row select, .settings-row input[type=range] {
+  flex: 1; padding: 6px 8px; border: 1.5px solid #ddd; border-radius: 6px;
+  font-family: Tahoma; font-size: 12px; outline: none;
+}
+.settings-row select:focus { border-color: #4527a0; }
+.settings-val { min-width: 35px; text-align: center; font-size: 12px; color: #555; }
+.settings-preview {
+  border: 1px solid #ddd; border-radius: 6px; padding: 10px;
+  background: #fafafa; margin-top: 10px; font-size: 12px;
+}
+.settings-preview-row {
+  display: flex; gap: 6px; align-items: center;
+  padding: 4px 0; border-bottom: 1px solid #eee;
+}
+.settings-preview-row:last-child { border-bottom: none; }
+.btn-apply-settings {
+  width: 100%; padding: 10px; background: #4527a0; color: #fff;
+  border: none; border-radius: 6px; font-family: Tahoma; font-size: 13px;
+  font-weight: bold; cursor: pointer; margin-top: 14px;
+}
+.btn-apply-settings:hover { background: #311b92; }
+.close-btn {
+  cursor: pointer; font-size: 20px; background: none;
+  border: none; color: #fff; line-height: 1; padding: 0;
+}
+
+/* watermark نسخه در پرینت */
+.version-watermark {
+  display: none;
+  position: fixed;
+  top: 0; left: 0;
+  width: 3.5cm;
+  height: 100vh;
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  transform: rotate(180deg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: Tahoma;
+  font-size: 28px;
+  font-weight: bold;
+  opacity: 0.08;
+  pointer-events: none;
+  z-index: 0;
+  letter-spacing: 6px;
+  user-select: none;
+}
+.version-watermark.active { display: flex; }
+
+@media print {
+  #wm-overlay-table { display: flex !important; }
+}
+@media screen {
+  #wm-overlay-table { /* فقط با JS نمایش داده میشه */ }
+}
+
+@media print {
+  .toolbar { display: none; }
+  #user-info-bar { display: none !important; }
+  #admin-panel { display: none !important; }
+  body { background: white; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .page { margin: 0; width: 100%; }
+  .form-wrap { border: 2px solid #000 !important; }
+  .form { border: 2px solid #000 !important; }
+  .row-title { border-bottom: 2px solid #000 !important; }
+  .row-barno { border-bottom: 1px solid #000 !important; }
+  .cell-barno, .cell-date, .cell-vehicle, .cell-place, .cell-place2, .cell-recv-unit {
+    border-left: 1px solid #000 !important;
+    border-right: 1px solid #000 !important;
+  }
+  .row-veh-title { border-bottom: 1px solid #000 !important; border-top: 1px solid #000 !important; }
+  .goods-table th, .goods-table td { border: 1px solid #000 !important; }
+  .row-note { border-top: 1px solid #000 !important; border-bottom: 1px solid #000 !important; }
+  .row-footer { border-top: 1.5px solid #000 !important; }
+  .footer-col { border-left: 1px solid #000 !important; }
+  .footer-col:last-child { border-left: none !important; }
+  .row-distrib { border-top: 1px solid #000 !important; border-bottom: 1px solid #000 !important; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  @page { margin: 10mm 8mm; size: A4 landscape; }
+}
+
+</style>
+</head>
+<body>
+
+<!-- ===== صفحه لاگین ===== -->
+<div id="login-overlay">
+  <div class="login-box">
+    <img src="data:image/png;base64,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" class="login-logo" alt="لوگو">
+    <div class="login-title">سیستم مدیریت بارنامه IMS</div>
+    <div class="login-sub">لطفاً وارد شوید</div>
+    <input type="text" id="login-username" class="login-field" placeholder="نام کاربری">
+    <input type="password" id="login-password" class="login-field" placeholder="رمز عبور" onkeydown="if(event.key==='Enter')doLogin()">
+    <button class="login-btn" onclick="doLogin()">ورود</button>
+    <div class="login-error" id="login-error"></div>
+  </div>
+</div>
+
+<!-- ===== نوار اطلاعات کاربر ===== -->
+<div id="user-info-bar">
+  <!-- لایه ۱: اطلاعات کاربر -->
+  <div class="hdr-top">
+    <div class="hdr-logo">
+      <div class="hdr-logo-icon">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6" stroke="#fff" stroke-width="1.5"/><path d="M5 8h6M8 5v6" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/></svg>
+      </div>
+      <div class="hdr-logo-text"><em>IMS</em> — سیستم مدیریت یکپارچه</div>
+    </div>
+    <div class="hdr-vsep"></div>
+    <div class="hdr-sys-label">فرم بارنامه</div>
+    <div class="hdr-spacer"></div>
+    <button class="hdr-top-btn" onclick="openChangePw()">🔑 تغییر رمز</button>
+    <button class="btn-manage hdr-top-btn" id="btn-manage" style="display:none" onclick="openAdminPanel()">⚙ مدیریت کاربران</button>
+    <div class="hdr-vsep"></div>
+    <div class="hdr-user-pill">
+      <div class="hdr-avatar" id="hdr-avatar-initial">A</div>
+      <span id="logged-username"></span>
+      <span id="logged-yard"></span>
+    </div>
+    <button class="btn-logout" onclick="doLogout()">✕ خروج</button>
+  </div>
+
+  <!-- لایه ۲: شماره بارنامه + دکل -->
+  <div class="hdr-mid">
+    <div class="hdr-barno-card">
+      <div class="hdr-barno-icon">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><rect x="3" y="2" width="14" height="16" rx="3" stroke="#ff8a65" stroke-width="1.5"/><path d="M6 7h8M6 10h5M6 13h7" stroke="#ff8a65" stroke-width="1.2" stroke-linecap="round"/></svg>
+      </div>
+      <div>
+        <div class="hdr-barno-lbl">شماره بارنامه</div>
+        <div class="hdr-barno-num" id="top-barno">---</div>
+        <div class="hdr-barno-badge" id="barno-rig-label"></div>
+      </div>
+    </div>
+    <div class="hdr-rig-zone">
+      <span class="hdr-rig-lbl">دکل / واحد:</span>
+      <select id="rig-select" onchange="onRigChange()"></select>
+      <div class="hdr-rig-mini">
+        <button class="hdr-rmb blue btn-add-rig admin-only-btn" onclick="addNewRig()" style="display:none" title="دکل جدید">＋</button>
+        <button class="hdr-rmb purple btn-edit-rig admin-only-btn" onclick="editRigName()" style="display:none" title="ویرایش نام">✎</button>
+        <button class="hdr-rmb red btn-del-rig admin-only-btn" onclick="deleteRig()" style="display:none" title="حذف دکل">✕</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== پنل مدیریت کاربران ===== -->
+<div id="admin-panel">
+  <div class="admin-box">
+    <div class="admin-header">
+      <span>⚙ مدیریت کاربران</span>
+      <div style="display:flex;gap:6px">
+        <button onclick="openLogPanel()" style="padding:3px 10px;background:#455a64;color:#fff;border:none;border-radius:4px;cursor:pointer;font-family:Tahoma;font-size:11px">📋 لاگ</button>
+        <button class="admin-close" onclick="closeAdminPanel()">✕</button>
+      </div>
+    </div>
+    <div class="admin-body">
+      <div class="admin-section-title">افزودن کاربر جدید</div>
+      <div class="add-user-form">
+        <input type="text" id="new-username" placeholder="نام کاربری">
+        <input type="password" id="new-password" placeholder="رمز عبور">
+        <select id="new-role">
+          <option value="user">کاربر عادی</option>
+          <option value="admin">ادمین</option>
+        </select>
+        <input type="text" id="new-yard" placeholder="یارد (اهواز / ALL)">
+        <button class="btn-add-user" onclick="addUser()">＋ افزودن</button>
+      </div>
+      <div class="admin-msg" id="admin-msg"></div>
+      <div class="admin-section-title" style="margin-top:16px">لیست کاربران</div>
+      <table class="users-table">
+        <thead>
+          <tr><th>#</th><th>نام کاربری</th><th>نقش</th><th>یارد</th><th>تاریخ ثبت</th><th>عملیات</th></tr>
+        </thead>
+        <tbody id="users-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+
+
+<!-- ===== پنل آرشیو بارنامه‌ها ===== -->
+<div id="archive-panel">
+  <div class="archive-box">
+    <div class="archive-header">
+      <div style="display:flex;align-items:center;gap:10px">
+        <span style="font-size:20px">📋</span>
+        <div>
+          <div style="font-size:15px;font-weight:bold">آرشیو بارنامه‌ها</div>
+          <div style="font-size:10px;color:rgba(255,255,255,0.55)" id="arch-total-label"></div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px">
+        <button onclick="filterByStatus('')"         id="sf-all"       class="arch-sf-btn arch-sf-active">همه</button>
+        <button onclick="filterByStatus('draft')"    id="sf-draft"     class="arch-sf-btn">🖊 پیش‌نویس</button>
+        <button onclick="filterByStatus('sent')"     id="sf-sent"      class="arch-sf-btn">📤 ارسالی</button>
+        <button onclick="filterByStatus('confirmed')" id="sf-confirmed" class="arch-sf-btn">✅ تایید</button>
+        <button onclick="filterByStatus('pending_confirm')" id="sf-pending" class="arch-sf-btn">⏳ انتظار</button>
+        <div style="width:1px;height:20px;background:rgba(255,255,255,0.15);margin:0 4px"></div>
+        <button class="close-btn" onclick="closeArchivePanel()">✕</button>
+      </div>
+    </div>
+
+    <div class="archive-search">
+      <input type="text" id="arch-search" placeholder="🔍  شماره بارنامه، دکل، راننده، محل..." style="flex:1" oninput="liveSearchArchive()" onkeydown="if(event.key==='Enter')searchArchive()">
+      <select id="arch-rig-filter" style="min-width:130px" onchange="searchArchive()">
+        <option value="">همه دکل‌ها</option>
+      </select>
+      <button onclick="toggleAdvSearch()" style="background:#546e7a">⚙ پیشرفته</button>
+      <button onclick="resetArchiveSearch()" style="background:#37474f">↺ بازنشانی</button>
+    </div>
+
+    <div class="arch-adv-search" id="arch-adv-search">
+      <label>از تاریخ:<input type="date" id="arch-date-from" onchange="searchArchive()"></label>
+      <label>تا تاریخ:<input type="date" id="arch-date-to" onchange="searchArchive()"></label>
+      <label>نام راننده:<input type="text" id="arch-driver" oninput="liveSearchArchive()" placeholder="راننده..."></label>
+      <label>محل بارگیری:<input type="text" id="arch-loadplace" oninput="liveSearchArchive()" placeholder="محل بارگیری..."></label>
+    </div>
+
+    <div class="archive-body">
+      <table class="archive-table">
+        <thead>
+          <tr>
+            <th style="width:30px">#</th>
+            <th style="width:65px">شماره</th>
+            <th>دکل / واحد</th>
+            <th style="width:85px">راننده</th>
+            <th style="width:85px">محل بارگیری</th>
+            <th style="width:65px">صادرکننده</th>
+            <th style="width:90px">وضعیت</th>
+            <th style="width:75px">تاریخ</th>
+            <th style="width:125px">عملیات</th>
+          </tr>
+        </thead>
+        <tbody id="archive-tbody">
+          <tr><td colspan="9" class="archive-empty">در حال بارگذاری...</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div style="padding:8px 16px;background:#f8f9fa;border-top:1px solid #e0e0e0;display:flex;align-items:center;justify-content:space-between;font-size:11px;color:#888;font-family:Tahoma">
+      <span id="arch-footer-label">—</span>
+      <span style="color:#aaa">برای مشاهده روی 👁 کلیک کنید</span>
+    </div>
+  </div>
+</div>
+
+<!-- ===== پنل تنظیمات ===== -->
+<div id="settings-panel">
+  <div class="settings-box">
+    <div class="settings-header">
+      <span>⚙ تنظیمات نمایش جدول</span>
+      <button class="close-btn" onclick="closeSettingsPanel()">✕</button>
+    </div>
+    <div class="settings-body">
+      <div class="settings-section">
+        <div class="settings-section-title">تراز متن ردیف‌های جدول</div>
+        <div class="settings-row">
+          <label>ستون شرح کالا:</label>
+          <select id="set-align-desc">
+            <option value="right">راست‌چین</option>
+            <option value="center">وسط‌چین</option>
+            <option value="left">چپ‌چین</option>
+          </select>
+        </div>
+        <div class="settings-row">
+          <label>سایر ستون‌ها:</label>
+          <select id="set-align-other">
+            <option value="center">وسط‌چین</option>
+            <option value="right">راست‌چین</option>
+            <option value="left">چپ‌چین</option>
+          </select>
+        </div>
+      </div>
+      <div class="settings-section">
+        <div class="settings-section-title">فونت و اندازه</div>
+        <div class="settings-row">
+          <label>خانواده فونت:</label>
+          <select id="set-font-family">
+            <option value="Tahoma">Tahoma</option>
+            <option value="Arial">Arial</option>
+            <option value="'B Nazanin'">B Nazanin</option>
+            <option value="'B Mitra'">B Mitra</option>
+            <option value="'B Yekan'">B Yekan</option>
+            <option value="'Segoe UI'">Segoe UI</option>
+            <option value="Verdana">Verdana</option>
+          </select>
+        </div>
+        <div class="settings-row">
+          <label>اندازه فونت:</label>
+          <input type="range" id="set-font-size" min="7" max="16" value="10" step="0.5" oninput="document.getElementById('set-font-size-val').textContent=this.value+'px'">
+          <span class="settings-val" id="set-font-size-val">10px</span>
+        </div>
+        <div class="settings-row">
+          <label>ارتفاع ردیف:</label>
+          <input type="range" id="set-row-height" min="22" max="55" value="30" step="1" oninput="document.getElementById('set-row-height-val').textContent=this.value+'px'">
+          <span class="settings-val" id="set-row-height-val">30px</span>
+        </div>
+      </div>
+      <div class="settings-section">
+        <div class="settings-section-title">پیش‌نمایش</div>
+        <div class="settings-preview" id="settings-preview">
+          <div class="settings-preview-row">
+            <span style="width:20px;text-align:center;font-size:10px">۱</span>
+            <span id="prev-desc" style="flex:1;font-size:10px">شرح کالا نمونه</span>
+            <span id="prev-num" style="width:50px;text-align:center;font-size:10px">۵</span>
+            <span id="prev-unit" style="width:60px;text-align:center;font-size:10px">عدد</span>
+          </div>
+        </div>
+      </div>
+      <button class="btn-apply-settings" onclick="applySettings()">✅ اعمال تنظیمات</button>
+    </div>
+  </div>
+</div>
+
+<!-- autosave indicator -->
+<div class="autosave-ind" id="autosave-ind">💾 ذخیره شد</div>
+
+<!-- watermark نسخه — فقط در پرینت نمایش داده میشه -->
+<div class="version-watermark" id="version-watermark"></div>
+
+<!-- ===== پنل آمار ===== -->
+<div id="stats-panel">
+  <div class="stats-box">
+    <div class="stats-header">
+      <span>📊 آمار و گزارش بارنامه‌ها</span>
+      <button class="close-btn" onclick="closeStatsPanel()">✕</button>
+    </div>
+    <div class="stats-body">
+      <div class="stats-grid" id="stats-grid">
+        <div style="text-align:center;color:#aaa;padding:40px;grid-column:1/-1">در حال بارگذاری...</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== پنل نوتیفیکیشن ===== -->
+<div id="notif-panel">
+  <div class="notif-box">
+    <div class="notif-header">
+      <span>🔔 اعلان‌ها</span>
+      <button class="close-btn" onclick="closeNotifPanel()">✕</button>
+    </div>
+    <div class="notif-body" id="notif-body">
+      <div class="notif-empty">بارگذاری...</div>
+    </div>
+    <div id="notif-send-form" style="display:none">
+      <div class="notif-send-form">
+        <div style="font-size:11px;font-weight:bold;color:#555">ارسال پیام به کاربر:</div>
+        <select id="notif-to"><option value="ALL">همه کاربران</option></select>
+        <input type="text" id="notif-msg" placeholder="متن پیام...">
+        <button onclick="sendNotif()">ارسال پیام</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== پنل لاگ فعالیت ===== -->
+<div id="log-panel">
+  <div class="log-box">
+    <div class="log-header">
+      <span>📋 لاگ فعالیت کاربران</span>
+      <button class="close-btn" onclick="closeLogPanel()">✕</button>
+    </div>
+    <div style="padding:10px 16px;border-bottom:1px solid #eee;display:flex;gap:8px">
+      <input type="text" id="log-filter-user" placeholder="فیلتر نام کاربر..." style="padding:6px 10px;border:1.5px solid #ddd;border-radius:6px;font-family:Tahoma;font-size:12px;direction:rtl;flex:1;outline:none">
+      <button onclick="loadLogs()" style="padding:6px 14px;background:#212121;color:#fff;border:none;border-radius:6px;font-family:Tahoma;font-size:12px;cursor:pointer">جستجو</button>
+    </div>
+    <div style="overflow-y:auto;flex:1">
+      <table class="log-table">
+        <thead><tr><th>#</th><th>کاربر</th><th>عملیات</th><th>جزئیات</th><th>زمان</th></tr></thead>
+        <tbody id="log-tbody"><tr><td colspan="5" style="text-align:center;padding:30px;color:#aaa">بارگذاری...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ===== پیش‌نمایش بارنامه ===== -->
+<div class="archive-preview-overlay" id="preview-overlay">
+  <div class="archive-preview-box">
+    <div class="archive-preview-header">
+      <span id="preview-title">پیش‌نمایش بارنامه</span>
+      <div>
+        <button onclick="printPreview()">🖨 چاپ</button>
+        <button onclick="loadPreviewToForm()">📥 بارگذاری در فرم</button>
+        <button onclick="closePreview()" style="border-color:#e57373;color:#e57373">✕ بستن</button>
+      </div>
+    </div>
+    <div class="archive-preview-content" id="preview-content"></div>
+  </div>
+</div>
+
+<!-- ===== تغییر رمز عبور ===== -->
+<div id="change-pw-panel">
+  <div class="change-pw-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+      <div class="change-pw-title">🔑 تغییر رمز عبور</div>
+      <button class="close-btn" style="color:#333;font-size:18px" onclick="closeChangePw()">✕</button>
+    </div>
+    <input type="password" id="cpw-old" class="change-pw-field" placeholder="رمز عبور فعلی">
+    <input type="password" id="cpw-new" class="change-pw-field" placeholder="رمز عبور جدید">
+    <input type="password" id="cpw-new2" class="change-pw-field" placeholder="تکرار رمز عبور جدید" onkeydown="if(event.key==='Enter')doChangePw()">
+    <button class="change-pw-btn" onclick="doChangePw()">ذخیره رمز جدید</button>
+    <div class="change-pw-msg" id="cpw-msg"></div>
+  </div>
+</div>
+
+<div class="toolbar">
+
+  <!-- گروه ۱: بارنامه -->
+  <div class="hdr-grp">
+    <span class="hdr-grp-label">بارنامه</span>
+    <button class="btn-new" onclick="newBarnameh()">＋ جدید</button>
+    <button id="add-row-btn" class="btn-add-row" onclick="addTableRow()" style="display:none">＋ ردیف (8)</button>
+  </div>
+
+  <!-- گروه ۲: ذخیره -->
+  <div class="hdr-grp">
+    <span class="hdr-grp-label">ذخیره</span>
+    <button class="btn-print" style="background:#1b5e20" onclick="manualSave()">💾 ذخیره</button>
+    <button class="btn-del-rig" onclick="clearForm()">🗑 پاک</button>
+  </div>
+
+  <!-- گروه ۳: پرینت -->
+  <div class="hdr-grp">
+    <span class="hdr-grp-label">پرینت</span>
+    <select id="print-version-select" title="انتخاب نسخه برای پرینت">
+      <option value="">نسخه پرینت...</option>
+      <option value="امور مالی">نسخه ۱ — امور مالی</option>
+      <option value="ارسال کننده">نسخه ۲ — ارسال کننده</option>
+      <option value="دریافت کننده کالا">نسخه ۳ — دریافت کننده</option>
+      <option value="حراست">نسخه ۴ — حراست</option>
+      <option value="بایگانی / ترابری">نسخه ۵ — بایگانی</option>
+    </select>
+    <button class="btn-print" onclick="printAndSave()">🖨 چاپ</button>
+  </div>
+
+  <!-- گروه ۴: ابزار -->
+  <div class="hdr-grp">
+    <span class="hdr-grp-label">ابزار</span>
+    <button class="btn-archive" onclick="openArchivePanel()">📋 آرشیو</button>
+    <button class="btn-stats" onclick="openStatsPanel()">📊 آمار</button>
+    <button class="btn-notif" id="btn-notif" onclick="openNotifPanel()" style="position:relative">
+      🔔<span id="notif-badge" style="display:none;position:absolute;top:-5px;right:-5px;background:#e53935;color:#fff;border-radius:50%;width:16px;height:16px;font-size:9px;display:none;align-items:center;justify-content:center;border:2px solid #0d131b">0</span>
+    </button>
+    <button class="btn-settings" onclick="openSettingsPanel()">⚙</button>
+  </div>
+
+</div>
+
+<div class="page">
+<div class="form-wrap">
+<span class="code-ref">CO-21/00</span>
+
+<div class="form">
+
+<!-- ردیف ۱: عنوان + لوگو -->
+<div class="row-title">
+  <div class="title-center">
+    <div class="title-main">سیستم مدیریت یکپارچه (IMS)</div>
+    <div class="title-sub">فرم بارنامه</div>
+  </div>
+  <div class="logo-box">
+    <img src="data:image/png;base64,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" alt="لوگو">
+  </div>
+</div>
+
+<!-- ردیف ۲: شماره بارنامه + تاریخ + نوع وسیله + محل‌ها -->
+<div class="row-barno">
+  <div class="cell-barno">
+    <div class="barno-label">شماره بارنامه:</div>
+    <div class="barno-value" id="barno-val">---</div>
+    <div id="barno-rig-sub" style="font-size:9px;color:#555;text-align:center;margin-top:2px;direction:rtl;"></div>
+  </div>
+  <div class="cell-date">
+    <div class="lbl" style="font-size:10px;">تاریخ تنظیم</div>
+    <input type="text" id="f_date" style="width:100%; font-size:11px;">
+  </div>
+  <div class="cell-vehicle">
+    <span class="lbl">نوع وسیله نقلیه:</span>
+    <label><input type="checkbox" id="cb_kamion"> کامیون</label>
+    <label><input type="checkbox" id="cb_keshti"> کشتی</label>
+    <label><input type="checkbox" id="cb_chaber"> چابر</label>
+    <label><input type="checkbox" id="cb_hava"> هواپیما</label>
+  </div>
+  <div class="cell-place">
+    <div class="frow"><span class="lbl">محل بارگیری:</span></div>
+    <input type="text" id="f_loadplace" style="width:100%">
+  </div>
+  <div class="cell-place2">
+    <div class="frow"><span class="lbl">محل تخلیه:</span></div>
+    <input type="text" id="f_unloadplace" style="width:100%">
+  </div>
+  <div class="cell-recv-unit">
+    <div class="lbl">واحد دریافت کننده:</div>
+    <input type="text" id="f_recvunit" style="width:100%">
+  </div>
+</div>
+
+<!-- ردیف ۳: مشخصات وسیله نقلیه -->
+<div class="row-veh-title">مشخصات وسیله نقلیه:</div>
+
+<!-- جدول کالا -->
+<div style="position:relative" id="goods-table-zone">
+  <!-- watermark مورب روی جدول - فقط در پرینت -->
+  <div id="wm-overlay-table" style="display:none;position:absolute;top:0;left:0;right:0;bottom:0;pointer-events:none;z-index:10;overflow:hidden;align-items:center;justify-content:center">
+    <div id="wm-diagonal-text" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-25deg);font-size:72px;font-weight:bold;color:#000;opacity:0.07;white-space:nowrap;font-family:Tahoma;letter-spacing:10px;user-select:none"></div>
+  </div>
+<table class="goods-table">
+  <thead>
+    <tr>
+      <th rowspan="2" style="width:28px;">ردیف</th>
+      <th rowspan="2" style="width:auto;" class="th-desc">شرح کالا</th>
+      <th rowspan="2" style="width:50px;">تعداد</th>
+      <th rowspan="2" style="width:60px;">واحد سنجش</th>
+      <th rowspan="2" style="width:75px;">شماره درخواست</th>
+      <th colspan="4" style="width:160px;">نحوه‌ی ارسال کالا و تعداد</th>
+      <th colspan="3" style="width:120px;">ابعاد</th>
+    </tr>
+    <tr>
+      <th style="width:40px;">صندوق</th>
+      <th style="width:40px;">پالت</th>
+      <th style="width:40px;">کارتن</th>
+      <th style="width:40px;">......</th>
+      <th style="width:40px;">طول</th>
+      <th style="width:40px;">عرض</th>
+      <th style="width:40px;">ارتفاع</th>
+    </tr>
+  </thead>
+  <tbody id="goods-rows">
+  </tbody>
+</table>
+</div><!-- /goods-table-zone -->
+
+<!-- ردیف ملاحظات -->
+<div class="row-note">
+  <span class="lbl">ملاحظات:</span>
+  <input type="text" id="f_notes" style="flex:1; font-size:10.5px;">
+</div>
+
+<!-- ردیف پاورقی -->
+<div class="row-footer">
+  <div class="footer-col">
+    <div class="footer-col-title">نام و نام خانوادگی ارسال کننده:</div>
+    <input type="text" id="f_sender" style="width:100%">
+    <div class="frow"><span class="lbl">تاریخ ارسال:</span><input type="text" id="f_send_date" style="flex:1"></div>
+    <div class="frow"><span class="lbl">ساعت پایان عملیات بارگیری:</span><input type="text" id="f_load_end" style="flex:1"></div>
+    <div class="frow">
+      <span class="lbl">ساعت ارسال:</span><input type="text" id="f_send_time" style="width:50px">
+      &nbsp;<span class="lbl">تاریخ:</span><input type="text" id="f_send_date2" style="flex:1">
+    </div>
+  </div>
+  <div class="footer-col">
+    <div class="footer-col-title">نام و نام خانوادگی راننده:</div>
+    <input type="text" id="f_driver" style="width:100%">
+    <div class="frow"><span class="lbl">شماره شناسایی/گواهینامه:</span><input type="text" id="f_driver_id" style="flex:1"></div>
+    <div class="frow"><span class="lbl">امضاء:</span><input type="text" id="f_driver_sign" style="flex:1"></div>
+    <div class="frow"><span class="lbl">تاریخ:</span><input type="text" id="f_driver_date" style="flex:1"></div>
+  </div>
+  <div class="footer-col">
+    <div class="footer-col-title">نام و نام خانوادگی مسئول لجستیک:</div>
+    <input type="text" id="f_logistics" style="width:100%">
+    <div class="frow"><span class="lbl">امضاء:</span><input type="text" id="f_log_sign" style="flex:1"></div>
+    <div class="frow"><span class="lbl">تاریخ:</span><input type="text" id="f_log_date" style="flex:1"></div>
+  </div>
+  <div class="footer-col">
+    <div class="footer-col-title">نام و نام خانوادگی نماینده حراست:</div>
+    <input type="text" id="f_guard" style="width:100%">
+    <div class="frow"><span class="lbl">شماره شناسایی:</span><input type="text" id="f_guard_id" style="flex:1"></div>
+    <div class="frow"><span class="lbl">امضاء:</span><input type="text" id="f_guard_sign" style="flex:1"></div>
+    <div class="frow"><span class="lbl">تاریخ:</span><input type="text" id="f_guard_date" style="flex:1"></div>
+  </div>
+  <div class="footer-col">
+    <div class="footer-col-title">نام و نام خانوادگی دریافت کننده:</div>
+    <input type="text" id="f_receiver" style="width:100%">
+    <div class="frow"><span class="lbl">تاریخ دریافت:</span><input type="text" id="f_recv_date" style="flex:1"></div>
+    <div class="frow"><span class="lbl">ساعت دریافت:</span><input type="text" id="f_recv_time" style="flex:1"></div>
+    <div class="lbl">مهر و امضاء</div>
+    <input type="text" id="f_recv_sign" style="width:100%; height:20px;">
+  </div>
+</div>
+
+<!-- توزیع نسخ -->
+<div style="border-top:2px solid #000;padding:5px 10px;font-family:Tahoma;font-size:11px;display:flex;justify-content:space-between;align-items:center">
+  <span style="font-weight:bold;font-size:12px">توزیع نسخ:</span>
+  <span>نسخه اول &mdash; <b>سفید:</b> امور مالی</span>
+  <span>نسخه دوم &mdash; <b>سبز:</b> ارسال کننده</span>
+  <span>نسخه سوم &mdash; <b>آبی:</b> دریافت کننده کالا</span>
+  <span>نسخه چهارم &mdash; <b>صورتی:</b> حراست</span>
+  <span>نسخه پنجم &mdash; <b>زرد:</b> بایگانی (ارسال کننده کالا/ترابری)</span>
+</div>
+
+</div><!-- /form -->
+</div><!-- /form-wrap -->
+</div><!-- /page -->
+
+<script>
+// ============================================================
+// سیستم مدیریت دکل‌ها — داده از سرور (همه دیوایس‌ها یکیه)
+// ============================================================
+(function() {
+  let rigs = [];
+  let activeRigId = null;
+  let currentNo = null;
+
+  async function loadRigsFromServer() {
+    try {
+      const res = await fetch('/api/rigs');
+      if (!res.ok) return [];
+      return await res.json();
+    } catch(e) { return []; }
+  }
+
+  function buildSelect() {
+    const sel = document.getElementById('rig-select');
+    sel.innerHTML = '';
+    rigs.forEach(r => {
+      const opt = document.createElement('option');
+      opt.value = r.id;
+      opt.textContent = r.name;
+      if (r.id === activeRigId) opt.selected = true;
+      sel.appendChild(opt);
+    });
+  }
+
+  function showBarno(n, rig) {
+    document.getElementById('barno-val').textContent = n;
+    document.getElementById('top-barno').textContent = n;
+    const _lbl = document.getElementById('barno-rig-label'); if (_lbl) _lbl.textContent = rig ? rig.id : '';
+  }
+
+  function getActiveRig() {
+    return rigs.find(r => r.id === activeRigId) || rigs[0];
+  }
+
+  let rowCount = 8;
+  function buildRows(count) {
+    if (count) rowCount = count;
+    const tbody = document.getElementById('goods-rows');
+    tbody.innerHTML = '';
+    for (let i = 1; i <= rowCount; i++) {
+      const tr = document.createElement('tr');
+      const cols = ['desc','qty','unit','reqno','box','palet','carton','other','len','wid','hgt'];
+      let h = '<td style="text-align:center;font-size:10px;">' + i + '</td>';
+      cols.forEach(c => {
+        const align = c === 'desc' ? 'right' : 'center';
+        h += '<td><input type="text" name="' + c + '_' + i + '" style="text-align:' + align + '"' +
+          (c === 'desc' ? ' autocomplete="off" oninput="showCatalogSuggest(this,'+i+')"' : '') + '></td>';
+      });
+      tr.innerHTML = h;
+      tbody.appendChild(tr);
+    }
+    // دکمه افزودن ردیف
+    const addBtn = document.getElementById('add-row-btn');
+    if (addBtn) addBtn.textContent = '＋ ردیف (' + rowCount + ')';
+  }
+  window.addTableRow = function() {
+    rowCount++;
+    const tbody = document.getElementById('goods-rows');
+    const i = rowCount;
+    const cols = ['desc','qty','unit','reqno','box','palet','carton','other','len','wid','hgt'];
+    const tr = document.createElement('tr');
+    let h = '<td style="text-align:center;font-size:10px;">' + i + '</td>';
+    cols.forEach(c => {
+      const align = c === 'desc' ? 'right' : 'center';
+      h += '<td><input type="text" name="' + c + '_' + i + '" style="text-align:' + align + '"' +
+        (c === 'desc' ? ' autocomplete="off" oninput="showCatalogSuggest(this,'+i+')"' : '') + '></td>';
+    });
+    tr.innerHTML = h;
+    tbody.appendChild(tr);
+    const addBtn = document.getElementById('add-row-btn');
+    if (addBtn) addBtn.textContent = '＋ ردیف (' + rowCount + ')';
+    if (window.applyTableSettingsToDOM) window.applyTableSettingsToDOM();
+    tr.querySelector('input').focus();
+  };
+
+  async function init() {
+    rigs = await loadRigsFromServer();
+    const sel = document.getElementById('rig-select');
+    sel.innerHTML = '';
+
+    if (!rigs || rigs.length === 0) {
+      document.getElementById('barno-val').textContent = '---';
+      document.getElementById('top-barno').textContent = '---';
+      const lbl = document.getElementById('barno-rig-label'); if(lbl) lbl.textContent='هیچ دکلی';
+      buildRows();
+      return;
+    }
+    if (!rigs.find(r => r.id === activeRigId)) activeRigId = rigs[0].id;
+    buildSelect();
+    const rig = getActiveRig();
+    currentNo = rig.last_no;
+    showBarno(currentNo, rig);
+    document.getElementById('f_date').value = new Date().toLocaleDateString('fa-IR');
+    buildRows();
+
+    // بارگذاری آخرین بارنامه ذخیره‌شده این دکل
+    try {
+      const arcRes = await fetch('/api/archives?rig_id=' + encodeURIComponent(rig.id) + '&limit=1');
+      const arcRows = await arcRes.json();
+      if (arcRows && arcRows.length > 0) {
+        const last = arcRows[0];
+        // فقط اگه شماره بارنامه با last_no یکیه (یعنی هنوز بارنامه جدید نزده)
+        if (last.barno === rig.last_no && last.data) {
+          const d = typeof last.data === 'string' ? JSON.parse(last.data) : last.data;
+          if (window.fillFormData) window.fillFormData(d);
+        }
+      }
+    } catch(e) {}
+  }
+
+  window.onRigChange = function() {
+    activeRigId = document.getElementById('rig-select').value;
+    const rig = getActiveRig();
+    if (rig) showBarno(rig.last_no, rig);
+  };
+
+  // بارنامه جدید — شماره رو از سرور می‌گیره (atomic)
+  window.newBarnameh = async function() {
+    if (!confirm('بارنامه جدید ایجاد شود؟ اطلاعات فعلی پاک خواهد شد.')) return;
+    const rig = getActiveRig();
+    if (!rig) { alert('ابتدا یک دکل انتخاب کنید'); return; }
+
+    try {
+      const res = await fetch('/api/rigs/' + rig.id + '/next', { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) { alert(data.error || 'خطا در دریافت شماره'); return; }
+      currentNo = data.last_no;
+      // آپدیت محلی هم بکن
+      rig.last_no = currentNo;
+      showBarno(currentNo, rig);
+    } catch(e) {
+      alert('خطا در ارتباط با سرور');
+      return;
+    }
+    document.querySelectorAll('input[type=text]').forEach(inp => { inp.value = ''; });
+    document.querySelectorAll('input[type=checkbox]').forEach(cb => { cb.checked = false; });
+    document.getElementById('f_date').value = new Date().toLocaleDateString('fa-IR');
+  };
+
+  // افزودن دکل جدید (فقط ادمین)
+  window.addNewRig = async function() {
+    const id = prompt('کد دکل را وارد کنید (مثلاً P41):');
+    if (!id || !id.trim()) return;
+    const idClean = id.trim().toUpperCase();
+    const name = prompt('نام کامل دکل / واحد را وارد کنید:', idClean + ' — یارد اهواز - ابزار در گردش');
+    if (!name) return;
+    const startNoStr = prompt('شماره شروع بارنامه برای این دکل:', '13440');
+    const startNo = parseInt(startNoStr || '13440');
+    const yard = prompt('یارد این دکل (مثلاً: اهواز، تهران، ALL):', 'اهواز');
+    if (!yard) return;
+
+    const res = await fetch('/api/rigs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: idClean, name: name.trim(), last_no: startNo, yard: yard.trim() })
+    });
+    const data = await res.json();
+    if (!res.ok) { alert(data.error || 'خطا'); return; }
+
+    rigs = await loadRigsFromServer();
+    activeRigId = idClean;
+    buildSelect();
+    const rig = getActiveRig();
+    if (rig) showBarno(rig.last_no, rig);
+  };
+
+  window.editRigName = async function() {
+    const rig = getActiveRig();
+    if (!rig) return;
+    const newName = prompt('نام جدید دکل / واحد:', rig.name);
+    if (!newName || !newName.trim()) return;
+
+    const res = await fetch('/api/rigs/' + rig.id + '/name', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: newName.trim() })
+    });
+    if (res.ok) {
+      rigs = await loadRigsFromServer();
+      buildSelect();
+      const updated = getActiveRig();
+      if (updated) showBarno(updated.last_no, updated);
+    }
+  };
+
+  window.deleteRig = async function() {
+    if (rigs.length <= 1) { alert('حداقل یک دکل باید باقی بماند.'); return; }
+    const rig = getActiveRig();
+    if (!rig) return;
+    if (!confirm('دکل «' + rig.name + '» حذف شود؟')) return;
+
+    const res = await fetch('/api/rigs/' + rig.id, { method: 'DELETE' });
+    const data = await res.json();
+    if (!res.ok) { alert(data.error || 'خطا'); return; }
+
+    rigs = await loadRigsFromServer();
+    activeRigId = rigs.length > 0 ? rigs[0].id : null;
+    buildSelect();
+    const newRig = getActiveRig();
+    if (newRig) showBarno(newRig.last_no, newRig);
+  };
+
+  window.initBarnameh = async function() {
+    await init();
+    // اعمال تنظیمات فونت/align بعد از ساخت ردیف‌ها
+    if (window.applyTableSettingsToDOM) window.applyTableSettingsToDOM();
+  };
+})();
+</script>
+
+<script>
+// ===== سیستم احراز هویت =====
+let currentUser = null;
+
+async function checkAuth() {
+  try {
+    const res = await fetch('/api/me');
+    if (res.ok) {
+      currentUser = await res.json();
+      showApp();
+    } else {
+      showLogin();
+    }
+  } catch {
+    showLogin();
+  }
+}
+
+function showLogin() {
+  document.getElementById('login-overlay').style.display = 'flex';
+  document.getElementById('user-info-bar').classList.remove('visible');
+}
+
+function showApp() {
+  const addRowBtn = document.getElementById('add-row-btn');
+  if (addRowBtn) addRowBtn.style.display='inline-flex';
+  checkUnreadNotifs();
+  // نمایش دکمه‌های ادمین در hdr-mid
+  document.querySelectorAll('.admin-only-btn').forEach(el => {
+    el.style.display = currentUser?.role==='admin' ? 'flex' : 'none';
+  });
+  if (currentUser?.role==='admin') {
+    const nf = document.getElementById('notif-send-form');
+    if (nf) nf.style.display='block';
+    fillNotifUsers();
+    document.getElementById('btn-manage').style.display='inline-block';
+  }
+  // آپدیت avatar initial
+  const av = document.getElementById('hdr-avatar-initial');
+  if (av && currentUser?.username) av.textContent = currentUser.username[0].toUpperCase();
+  document.getElementById('login-overlay').style.display = 'none';
+  document.getElementById('user-info-bar').classList.add('visible');
+  document.getElementById('logged-username').textContent = currentUser.username;
+  // نمایش یارد کاربر
+  const yardSpan = document.getElementById('logged-yard');
+  if (yardSpan) {
+    yardSpan.textContent = currentUser.yard === 'ALL' ? '(همه یاردها)' : '(یارد: ' + currentUser.yard + ')';
+  }
+  // دکمه مدیریت فقط برای ادمین
+  const btnManage = document.getElementById('btn-manage');
+  if (currentUser.role === 'admin') {
+    btnManage.style.display = 'inline-block';
+  } else {
+    btnManage.style.display = 'none';
+  }
+  // دکمه‌های ادمین دکل
+  document.querySelectorAll('.admin-only-btn').forEach(btn => {
+    btn.style.display = currentUser.role === 'admin' ? 'inline-block' : 'none';
+  });
+  // هر بار که showApp صدا زده می‌شه، دکل‌ها رو از نو لود کن
+  if (window.initBarnameh) {
+    window.initBarnameh();
+  }
+}
+
+async function doLogin() {
+  const username = document.getElementById('login-username').value.trim();
+  const password = document.getElementById('login-password').value;
+  const errEl = document.getElementById('login-error');
+  errEl.textContent = '';
+  if (!username || !password) { errEl.textContent = 'نام کاربری و رمز عبور را وارد کنید'; return; }
+
+  try {
+    const res = await fetch('/api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password })
+    });
+    const data = await res.json();
+    if (res.ok) {
+      currentUser = data;
+      showApp();
+    } else {
+      errEl.textContent = data.error || 'خطا در ورود';
+    }
+  } catch {
+    errEl.textContent = 'خطا در ارتباط با سرور';
+  }
+}
+
+async function doLogout() {
+  await fetch('/api/logout', { method: 'POST' });
+  currentUser = null;
+  location.reload();
+}
+
+// ===== پنل مدیریت =====
+function openAdminPanel() {
+  document.getElementById('admin-panel').classList.add('open');
+  loadUsers();
+}
+
+function closeAdminPanel() {
+  document.getElementById('admin-panel').classList.remove('open');
+}
+
+async function loadUsers() {
+  const res = await fetch('/api/users');
+  if (!res.ok) return;
+  const users = await res.json();
+  const tbody = document.getElementById('users-tbody');
+  tbody.innerHTML = '';
+  users.forEach((u, i) => {
+    const tr = document.createElement('tr');
+    const badge = u.role === 'admin' ? '<span class="badge-admin">ادمین</span>' : '<span class="badge-user">کاربر</span>';
+    const date = u.created_at ? u.created_at.substring(0,10) : '-';
+    const isSelf = currentUser && currentUser.username === u.username;
+    const delBtn = isSelf ? '' : `<button class="btn-del" onclick="deleteUser(${u.id})">حذف</button>`;
+    const pwBtn = `<button class="btn-chpw" onclick="changePassword(${u.id})">تغییر رمز</button>`;
+    const yardBadge = `<span style="background:#e65100;color:#fff;padding:2px 7px;border-radius:10px;font-size:10px;">${u.yard || 'ALL'}</span>`;
+    const yardBtn = `<button class="btn-chpw" style="background:#558b2f" onclick="changeYard(${u.id}, '${u.yard || 'ALL'}')">یارد</button>`;
+    tr.innerHTML = `<td>${i+1}</td><td>${u.username}</td><td>${badge}</td><td>${yardBadge}</td><td>${date}</td><td>${pwBtn}${yardBtn}${delBtn}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+async function addUser() {
+  const username = document.getElementById('new-username').value.trim();
+  const password = document.getElementById('new-password').value;
+  const role = document.getElementById('new-role').value;
+  const yard = document.getElementById('new-yard').value.trim() || 'ALL';
+  const msgEl = document.getElementById('admin-msg');
+
+  const res = await fetch('/api/users', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password, role, yard })
+  });
+  const data = await res.json();
+  if (res.ok) {
+    msgEl.className = 'admin-msg ok';
+    msgEl.textContent = `✅ کاربر «${username}» با یارد «${yard}» افزوده شد`;
+    document.getElementById('new-username').value = '';
+    document.getElementById('new-password').value = '';
+    document.getElementById('new-yard').value = '';
+    loadUsers();
+  } else {
+    msgEl.className = 'admin-msg err';
+    msgEl.textContent = '❌ ' + (data.error || 'خطا');
+  }
+}
+
+async function deleteUser(id) {
+  if (!confirm('آیا از حذف این کاربر مطمئن هستید؟')) return;
+  const res = await fetch(`/api/users/${id}`, { method: 'DELETE' });
+  const data = await res.json();
+  if (res.ok) {
+    loadUsers();
+  } else {
+    alert(data.error || 'خطا در حذف کاربر');
+  }
+}
+
+async function changePassword(id) {
+  const newPw = prompt('رمز عبور جدید را وارد کنید (حداقل ۴ کاراکتر):');
+  if (!newPw) return;
+  const res = await fetch(`/api/users/${id}/password`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password: newPw })
+  });
+  const data = await res.json();
+  if (res.ok) alert('✅ رمز عبور با موفقیت تغییر کرد');
+  else alert('❌ ' + (data.error || 'خطا'));
+}
+
+async function changeYard(id, currentYard) {
+  const newYard = prompt('یارد جدید کاربر را وارد کنید\n(مثال: اهواز، تهران، ALL برای همه):', currentYard);
+  if (!newYard || !newYard.trim()) return;
+  const res = await fetch(`/api/users/${id}/yard`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ yard: newYard.trim() })
+  });
+  const data = await res.json();
+  if (res.ok) { alert('✅ یارد با موفقیت تغییر کرد'); loadUsers(); }
+  else alert('❌ ' + (data.error || 'خطا'));
+}
+
+// ===== اجرای برنامه اصلی =====
+checkAuth();
+
+// ===== Live Search آرشیو =====
+let liveSearchTimer = null;
+let currentStatusFilter = '';
+
+function liveSearchArchive() {
+  clearTimeout(liveSearchTimer);
+  liveSearchTimer = setTimeout(() => searchArchive(), 350);
+}
+
+function filterByStatus(status) {
+  currentStatusFilter = status;
+  // آپدیت دکمه‌های فیلتر
+  ['all','draft','sent','confirmed','pending'].forEach(s => {
+    const btn = document.getElementById('sf-' + s);
+    if (btn) btn.classList.remove('arch-sf-active');
+  });
+  const activeId = status === '' ? 'sf-all' : status === 'pending_confirm' ? 'sf-pending' : 'sf-' + status;
+  const activeBtn = document.getElementById(activeId);
+  if (activeBtn) activeBtn.classList.add('arch-sf-active');
+  searchArchive();
+}
+
+function resetArchiveSearch() {
+  document.getElementById('arch-search').value = '';
+  document.getElementById('arch-rig-filter').value = '';
+  const df = document.getElementById('arch-date-from'); if(df) df.value='';
+  const dt = document.getElementById('arch-date-to'); if(dt) dt.value='';
+  const dr = document.getElementById('arch-driver'); if(dr) dr.value='';
+  const lp = document.getElementById('arch-loadplace'); if(lp) lp.value='';
+  currentStatusFilter = '';
+  filterByStatus('');
+}
+
+// ===== ذخیره دستی + اعلان به یارد مقصد =====
+async function manualSave() {
+  const barno = parseInt(document.getElementById('barno-val').textContent);
+  const rigSel = document.getElementById('rig-select');
+  const rigId = rigSel?.value;
+  const rigSub = rigSel?.options[rigSel?.selectedIndex]?.text || rigId || '';
+  if (!barno || isNaN(barno) || !rigId) { alert('ابتدا یک بارنامه باز کنید'); return; }
+  const data = window.collectFormData ? window.collectFormData() : {};
+  const toYard = data.f_unloadplace || '';
+
+  const res = await fetch('/api/archives', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({ barno, rig_id:rigId, rig_name:rigSub, data, to_yard:toYard })
+  });
+
+  if (res.status === 423) {
+    const err = await res.json();
+    if (confirm('این بارنامه توسط دریافت‌کننده تایید شده و قفل است.\nآیا می‌خواهید درخواست ویرایش ارسال شود؟')) {
+      await requestLockedEdit(err.archive_id, data);
+    }
+    return;
+  }
+
+  if (res.ok) {
+    const result = await res.json();
+    // نمایش اندیکاتور ذخیره با شماره بارنامه
+    const ind = document.getElementById('autosave-ind');
+    if (ind) {
+      ind.textContent = '💾 بارنامه ' + barno + ' ذخیره شد';
+      ind.style.display = 'block';
+      ind.style.background = '#2e7d32';
+      setTimeout(() => ind.style.display='none', 3000);
+    }
+    // ارسال نوتیف به یارد مقصد
+    await sendYardNotification(barno, rigId, data, result.id);
+    // رفرش پنل آرشیو اگه باز بود
+    if (document.getElementById('archive-panel').classList.contains('open')) {
+      searchArchive(true);
+    }
+  } else {
+    const ind = document.getElementById('autosave-ind');
+    if (ind) { ind.textContent='❌ خطا در ذخیره'; ind.style.background='#c62828'; ind.style.display='block'; setTimeout(()=>ind.style.display='none',3000); }
+  }
+}
+
+async function requestLockedEdit(archiveId, data) {
+  const res = await fetch('/api/archives/'+archiveId, {
+    method:'PUT', headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({ data })
+  });
+  const result = await res.json();
+  if (res.ok) {
+    showAutoSaveInd(true);
+    alert('✅ درخواست ویرایش ارسال شد. منتظر تایید دریافت‌کننده باشید.');
+  } else {
+    alert('❌ خطا: ' + result.error);
+  }
+}
+
+// ارسال اعلان به کاربران یارد مقصد
+async function sendYardNotification(barno, fromRigId, data, archiveId) {
+  const unloadPlace = data.f_unloadplace || '';
+  const loadPlace = data.f_loadplace || '';
+  if (!unloadPlace) return;
+  const msg = `📦 بارنامه شماره ${barno} از ${loadPlace||fromRigId} به ${unloadPlace} صادر شد. برای مشاهده و تایید کلیک کنید.`;
+  try {
+    await fetch('/api/notifications/yard', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ barno, from_rig:fromRigId, to_yard:unloadPlace, message:msg, archive_id:archiveId, type:'barnameh' })
+    });
+  } catch(e) {}
+}
+
+// ===== پاک کردن فرم =====
+function clearForm() {
+  if (!confirm('همه فیلدهای فرم پاک شود؟')) return;
+  const fields = ['f_date','f_loadplace','f_unloadplace','f_recvunit','f_notes',
+    'f_sender','f_send_date','f_load_end','f_send_time','f_send_date2',
+    'f_driver','f_driver_id','f_driver_sign','f_driver_date',
+    'f_logistics','f_log_sign','f_log_date',
+    'f_guard','f_guard_id','f_guard_sign','f_guard_date',
+    'f_receiver','f_recv_date','f_recv_time','f_recv_sign'];
+  fields.forEach(id => { const el=document.getElementById(id); if(el) el.value=''; });
+  ['cb_kamion','cb_keshti','cb_chaber','cb_hava'].forEach(id => { const el=document.getElementById(id); if(el) el.checked=false; });
+  document.querySelectorAll('#goods-rows input').forEach(el => el.value='');
+}
+
+// ===== تغییر رمز توسط کاربر =====
+function openChangePw() { document.getElementById('change-pw-panel').classList.add('open'); document.getElementById('cpw-old').focus(); }
+function closeChangePw() { document.getElementById('change-pw-panel').classList.remove('open'); document.getElementById('cpw-msg').textContent=''; }
+async function doChangePw() {
+  const old_p = document.getElementById('cpw-old').value;
+  const new_p = document.getElementById('cpw-new').value;
+  const new_p2 = document.getElementById('cpw-new2').value;
+  const msg = document.getElementById('cpw-msg');
+  msg.textContent='';
+  if (new_p !== new_p2) { msg.style.color='#c62828'; msg.textContent='رمز جدید و تکرار آن یکسان نیستند'; return; }
+  const res = await fetch('/api/me/password', { method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify({old_password:old_p, new_password:new_p}) });
+  const data = await res.json();
+  if (res.ok) { msg.style.color='#2e7d32'; msg.textContent='✅ رمز با موفقیت تغییر کرد'; document.getElementById('cpw-old').value=''; document.getElementById('cpw-new').value=''; document.getElementById('cpw-new2').value=''; }
+  else { msg.style.color='#c62828'; msg.textContent='❌ '+data.error; }
+}
+</script>
+
+<script>
+// ============================================================
+// ===== AutoSave پیش‌نویس =====
+// ============================================================
+let autoSaveTimer = null;
+let currentArchiveId = null; // ID بارنامه در حال ویرایش در آرشیو
+
+function showAutoSaveInd(ok=true) {
+  const el = document.getElementById('autosave-ind');
+  el.textContent = ok ? '💾 ذخیره شد' : '⚠ خطا در ذخیره';
+  el.className = 'autosave-ind' + (ok ? '' : ' error');
+  el.style.display = 'block';
+  setTimeout(() => el.style.display='none', 2000);
+}
+
+function scheduleAutoSave() {
+  clearTimeout(autoSaveTimer);
+  autoSaveTimer = setTimeout(async () => {
+    const barno = parseInt(document.getElementById('barno-val').textContent);
+    const rigId = document.getElementById('rig-select')?.value;
+    const rigSub = document.getElementById('barno-rig-sub').textContent;
+    if (!barno || isNaN(barno) || !rigId) return;
+    try {
+      const data = window.collectFormData ? window.collectFormData() : {};
+      await fetch('/api/archives', { method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ barno, rig_id:rigId, rig_name:rigSub, data }) });
+      showAutoSaveInd(true);
+    } catch(e) { showAutoSaveInd(false); }
+  }, 30000);
+}
+
+// ============================================================
+// ===== آمار و گزارش =====
+// ============================================================
+async function openStatsPanel() {
+  document.getElementById('stats-panel').classList.add('open');
+  const grid = document.getElementById('stats-grid');
+  grid.innerHTML = '<div style="text-align:center;color:#aaa;padding:40px;grid-column:1/-1">در حال بارگذاری...</div>';
+  try {
+    const res = await fetch('/api/archives/stats');
+    const s = await res.json();
+    const maxRig = s.byRig[0]?.cnt || 1;
+    const maxUser = s.byUser[0]?.cnt || 1;
+    const maxMonth = s.byMonth[0]?.cnt || 1;
+
+    grid.innerHTML = `
+      <div class="stats-card" style="grid-column:1/-1">
+        <div class="stats-total">${s.total}</div>
+        <div class="stats-total-label">مجموع بارنامه‌های ثبت شده</div>
+      </div>
+      <div class="stats-card">
+        <div class="stats-card-title">📦 بارنامه به تفکیک دکل</div>
+        ${s.byRig.slice(0,8).map(r=>`<div class="stats-bar-row"><span class="stats-bar-label">${r.rig_id}</span><div class="stats-bar" style="width:${Math.round(r.cnt/maxRig*140)}px"></div><span class="stats-bar-cnt">${r.cnt}</span></div>`).join('')||'<div style="color:#aaa;font-size:12px">داده‌ای نیست</div>'}
+      </div>
+      <div class="stats-card">
+        <div class="stats-card-title">📅 بارنامه به تفکیک ماه</div>
+        ${s.byMonth.slice(0,8).map(r=>`<div class="stats-bar-row"><span class="stats-bar-label" style="direction:ltr">${r.month}</span><div class="stats-bar" style="width:${Math.round(r.cnt/maxMonth*140)}px;background:#00695c"></div><span class="stats-bar-cnt">${r.cnt}</span></div>`).join('')||'<div style="color:#aaa;font-size:12px">داده‌ای نیست</div>'}
+      </div>
+      ${s.byUser.length ? `<div class="stats-card" style="grid-column:1/-1">
+        <div class="stats-card-title">👤 بارنامه به تفکیک کاربر</div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px">
+          ${s.byUser.map(u=>`<div style="background:#e3f2fd;padding:6px 14px;border-radius:20px;font-size:12px"><b>${u.cnt}</b> — ${u.username}</div>`).join('')}
+        </div>
+      </div>` : ''}
+    `;
+  } catch(e) { grid.innerHTML='<div style="color:#c62828;padding:20px;grid-column:1/-1">خطا در بارگذاری آمار</div>'; }
+}
+function closeStatsPanel() { document.getElementById('stats-panel').classList.remove('open'); }
+
+// ============================================================
+// ===== نوتیفیکیشن =====
+// ============================================================
+async function openNotifPanel() {
+  document.getElementById('notif-panel').classList.add('open');
+  await loadNotifications();
+  // mark read
+  await fetch('/api/notifications/read-all', { method:'PUT' });
+  document.getElementById('notif-badge').style.display='none';
+  document.getElementById('notif-badge').textContent='0';
+}
+function closeNotifPanel() { document.getElementById('notif-panel').classList.remove('open'); }
+
+async function openNotifBarnameh(archiveId) {
+  closeNotifPanel();
+  await previewArchive(archiveId);
+}
+
+async function loadNotifications() {
+  const body = document.getElementById('notif-body');
+  body.innerHTML='<div class="notif-empty">بارگذاری...</div>';
+  try {
+    const res = await fetch('/api/notifications');
+    const items = await res.json();
+    if (!items.length) { body.innerHTML='<div class="notif-empty">اعلانی وجود ندارد</div>'; return; }
+    const userYard = currentUser?.yard || '';
+    body.innerHTML = items.map(n=>{
+      const isBarnameh = n.archive_id && (n.type==='barnameh'||n.type==='edit_request');
+      const isConfirm = n.type==='confirm';
+      const isReject = n.type==='reject';
+      const needsConfirm = n.type==='barnameh' || n.type==='edit_request';
+      return `<div class="notif-item ${n.is_read?'':'unread'}">
+        <div class="notif-from" style="display:flex;justify-content:space-between">
+          <span>از: <b>${n.from_user}</b></span>
+          <span style="font-size:9px;color:#aaa">${n.created_at?.substring(0,16)||''}</span>
+        </div>
+        <div class="notif-msg" style="margin:5px 0">${n.message}</div>
+        ${n.archive_id?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
+          <button onclick="openNotifBarnameh(${n.archive_id})" style="padding:4px 10px;background:#1565c0;color:#fff;border:none;border-radius:5px;cursor:pointer;font-family:Tahoma;font-size:10px">👁 مشاهده</button>
+          ${needsConfirm?`<button onclick="confirmArchive(${n.archive_id});closeNotifPanel()" style="padding:4px 10px;background:#2e7d32;color:#fff;border:none;border-radius:5px;cursor:pointer;font-family:Tahoma;font-size:10px">✅ تایید بارنامه</button>`:''}
+          ${n.type==='edit_request'?`<button onclick="rejectEdit(${n.archive_id})" style="padding:4px 10px;background:#c62828;color:#fff;border:none;border-radius:5px;cursor:pointer;font-family:Tahoma;font-size:10px">❌ رد ویرایش</button>`:''}
+        </div>`:''}
+      </div>`;
+    }).join('');
+  } catch(e) { body.innerHTML='<div class="notif-empty">خطا</div>'; }
+}
+
+async function fillNotifUsers() {
+  try {
+    const res = await fetch('/api/users');
+    const users = await res.json();
+    const sel = document.getElementById('notif-to');
+    if (!sel) return;
+    sel.innerHTML='<option value="ALL">همه کاربران</option>';
+    users.forEach(u=>{ if(currentUser&&u.username!==currentUser.username){ const o=document.createElement('option'); o.value=u.username; o.textContent=u.username; sel.appendChild(o); } });
+  } catch(e) {}
+}
+
+async function sendNotif() {
+  const to = document.getElementById('notif-to').value;
+  const msg = document.getElementById('notif-msg').value.trim();
+  if (!msg) return;
+  await fetch('/api/notifications', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({to_user:to, message:msg}) });
+  document.getElementById('notif-msg').value='';
+  alert('✅ پیام ارسال شد');
+}
+
+async function checkUnreadNotifs() {
+  try {
+    const res = await fetch('/api/me');
+    const data = await res.json();
+    const cnt = data.unread_notifs || 0;
+    const badge = document.getElementById('notif-badge');
+    if (badge) { badge.textContent=cnt; badge.style.display=cnt>0?'inline':'none'; }
+  } catch(e) {}
+}
+
+// ============================================================
+// ===== لاگ فعالیت (ادمین) =====
+// ============================================================
+function openLogPanel() { document.getElementById('log-panel').classList.add('open'); loadLogs(); }
+function closeLogPanel() { document.getElementById('log-panel').classList.remove('open'); }
+async function loadLogs() {
+  const tbody = document.getElementById('log-tbody');
+  tbody.innerHTML='<tr><td colspan="5" style="text-align:center;padding:20px;color:#aaa">بارگذاری...</td></tr>';
+  const u = document.getElementById('log-filter-user').value;
+  const res = await fetch('/api/logs?limit=100' + (u?'&username='+encodeURIComponent(u):''));
+  const logs = await res.json();
+  const actionLabels = { login:'ورود', logout:'خروج', new_barnameh:'بارنامه جدید', add_user:'افزودن کاربر', delete_user:'حذف کاربر', change_password:'تغییر رمز', edit_archive:'ویرایش آرشیو', delete_archive:'حذف آرشیو' };
+  tbody.innerHTML = logs.map((l,i)=>`<tr><td>${i+1}</td><td><b>${l.username}</b></td><td>${actionLabels[l.action]||l.action}</td><td style="text-align:right;padding-right:8px;max-width:200px;overflow:hidden;text-overflow:ellipsis">${l.detail}</td><td style="direction:ltr;font-size:10px">${l.created_at?.substring(0,16)||''}</td></tr>`).join('')||'<tr><td colspan="5" style="text-align:center;color:#aaa;padding:20px">لاگی یافت نشد</td></tr>';
+}
+
+// ============================================================
+// ===== کتابچه کالا =====
+// ============================================================
+let catalogEl = null;
+let catalogItems = [];
+
+async function showCatalogSuggest(input, rowIdx) {
+  const q = input.value.trim();
+  if (catalogEl) { catalogEl.remove(); catalogEl=null; }
+  if (q.length < 1) return;
+  try {
+    const res = await fetch('/api/catalog?q='+encodeURIComponent(q));
+    catalogItems = await res.json();
+    if (!catalogItems.length) return;
+    catalogEl = document.createElement('div');
+    catalogEl.className = 'catalog-suggest';
+    catalogEl.style.right = (input.getBoundingClientRect().right - input.getBoundingClientRect().left - input.offsetWidth)+'px';
+    catalogItems.forEach((item, idx) => {
+      const div = document.createElement('div');
+      div.className = 'catalog-item';
+      div.textContent = item.name + (item.unit ? ' ('+item.unit+')' : '');
+      div.onclick = () => {
+        input.value = item.name;
+        const unitEl = document.querySelector('input[name="unit_'+rowIdx+'"]');
+        if (unitEl && item.unit) unitEl.value = item.unit;
+        catalogEl?.remove(); catalogEl=null;
+        scheduleAutoSave();
+      };
+      catalogEl.appendChild(div);
+    });
+    // افزودن به کتابچه
+    const addDiv = document.createElement('div');
+    addDiv.className = 'catalog-item';
+    addDiv.style.color='#1565c0';
+    addDiv.textContent = '＋ ذخیره «'+q+'» در کتابچه';
+    addDiv.onclick = async () => {
+      const unit = prompt('واحد این کالا (مثلاً: عدد، کیلو، متر):', '');
+      await fetch('/api/catalog', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name:q, unit:unit||''}) });
+      catalogEl?.remove(); catalogEl=null;
+    };
+    catalogEl.appendChild(addDiv);
+    document.body.appendChild(catalogEl);
+    const rect = input.getBoundingClientRect();
+    catalogEl.style.position='fixed';
+    catalogEl.style.top=(rect.bottom+2)+'px';
+    catalogEl.style.right=(window.innerWidth-rect.right)+'px';
+    catalogEl.style.minWidth=rect.width+'px';
+  } catch(e) {}
+}
+document.addEventListener('click', e => { if (catalogEl && !catalogEl.contains(e.target)) { catalogEl.remove(); catalogEl=null; } });
+document.addEventListener('keydown', e => { if (e.key==='Escape' && catalogEl) { catalogEl.remove(); catalogEl=null; } });
+
+// ============================================================
+// ===== آرشیو — جستجوی پیشرفته + پیش‌نمایش + ویرایش =====
+// ============================================================
+function toggleAdvSearch() {
+  document.getElementById('arch-adv-search').classList.toggle('open');
+}
+
+async function searchArchive(showAll) {
+  const tbody = document.getElementById('archive-tbody');
+  tbody.innerHTML = '<tr><td colspan="9" class="archive-empty" style="padding:30px">🔄 در حال جستجو...</td></tr>';
+  if (showAll) resetArchiveSearch();
+  const q = document.getElementById('arch-search').value.trim();
+  const rigId = document.getElementById('arch-rig-filter').value;
+  const df = document.getElementById('arch-date-from')?.value || '';
+  const dt = document.getElementById('arch-date-to')?.value || '';
+  const driver = document.getElementById('arch-driver')?.value.trim() || '';
+  const loadplace = document.getElementById('arch-loadplace')?.value.trim() || '';
+
+  let url = '/api/archives?';
+  if (q)               url += 'q='+encodeURIComponent(q)+'&';
+  if (rigId)           url += 'rig_id='+encodeURIComponent(rigId)+'&';
+  if (df)              url += 'date_from='+df+'&';
+  if (dt)              url += 'date_to='+dt+'&';
+  if (driver)          url += 'driver='+encodeURIComponent(driver)+'&';
+  if (loadplace)       url += 'loadplace='+encodeURIComponent(loadplace)+'&';
+  if (currentStatusFilter) url += 'status='+encodeURIComponent(currentStatusFilter);
+
+  try {
+    const res = await fetch(url);
+    const rows = await res.json();
+    if (!rows.length) {
+      tbody.innerHTML='<tr><td colspan="9" class="archive-empty" style="padding:40px">📭 بارنامه‌ای یافت نشد</td></tr>';
+      const fl = document.getElementById('arch-footer-label'); if(fl) fl.textContent='نتیجه‌ای یافت نشد';
+      const tl = document.getElementById('arch-total-label'); if(tl) tl.textContent='';
+      return;
+    }
+    const isAdmin = currentUser?.role==='admin';
+    tbody.innerHTML = '';
+    rows.forEach((row, idx) => {
+      const tr = document.createElement('tr');
+      const date = row.created_at?.substring(0,10)||'-';
+      let rowData = {};
+      try { rowData = JSON.parse(row.data || '{}'); } catch(e) {}
+      const driverVal = rowData.f_driver || row._driver || '-';
+      const loadVal = rowData.f_loadplace || row._loadplace || '-';
+      const statusMap = { draft:'🖊 پیش‌نویس', sent:'📤 ارسال شده', confirmed:'✅ تایید شده', pending_confirm:'⏳ در انتظار تایید' };
+      const statusColor = { draft:'#607d8b', sent:'#0288d1', confirmed:'#2e7d32', pending_confirm:'#f57f17' };
+      const st = row.status || 'draft';
+      const stLabel = statusMap[st] || st;
+      const stColor = statusColor[st] || '#999';
+      // بررسی اینکه آیا کاربر جاری می‌تونه تایید کنه
+      const userYard = currentUser?.yard || '';
+      const canConfirm = (st === 'sent' || st === 'pending_confirm') && (currentUser?.role==='admin' || userYard==='ALL' || row.to_yard===userYard);
+      const confirmBtn = canConfirm ? `<button style="padding:3px 8px;background:#2e7d32;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:10px;margin-right:3px" onclick="confirmArchive(${row.id})">✅ تایید</button>` : '';
+      const rejectBtn = (st==='pending_confirm' && canConfirm) ? `<button style="padding:3px 8px;background:#c62828;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:10px;margin-right:3px" onclick="rejectEdit(${row.id})">❌ رد</button>` : '';
+      tr.innerHTML = `<td>${idx+1}</td><td><b>${row.barno}</b></td><td style="text-align:right;padding-right:8px;max-width:100px;overflow:hidden;text-overflow:ellipsis" title="${row.rig_name}">${row.rig_name}</td><td>${driverVal}</td><td>${loadVal}</td><td>${row.username}</td><td><span style="font-size:10px;color:${stColor};font-weight:bold">${stLabel}</span></td><td style="direction:ltr;font-size:10px">${date}</td><td style="white-space:nowrap">${confirmBtn}${rejectBtn}<button class="btn-load-archive" onclick="previewArchive(${row.id})">👁</button> <button class="btn-load-archive" style="background:#8e24aa" onclick="editArchiveItem(${row.id})">✏</button>${isAdmin?` <button class="btn-del-archive" onclick="deleteArchive(${row.id},this)">✕</button>`:''}</td>`;
+      tbody.appendChild(tr);
+    });
+      // footer stats
+      const fl = document.getElementById('arch-footer-label');
+      if (fl) fl.textContent = rows.length + ' بارنامه یافت شد';
+      const tl = document.getElementById('arch-total-label');
+      if (tl) {
+        const cnt = {confirmed:rows.filter(r=>r.status==='confirmed').length, pending:rows.filter(r=>r.status==='pending_confirm').length, sent:rows.filter(r=>r.status==='sent').length};
+        tl.textContent = rows.length+' مورد'+(cnt.sent?' | '+cnt.sent+' ارسالی':'')+(cnt.confirmed?' | '+cnt.confirmed+' تایید شده':'')+(cnt.pending?' | '+cnt.pending+' در انتظار':'');
+      }
+  } catch(e) { tbody.innerHTML='<tr><td colspan="9" class="archive-empty">⚠️ خطا در بارگذاری</td></tr>'; }
+}
+
+let previewArchiveId = null;
+async function previewArchive(id) {
+  previewArchiveId = id;
+  document.getElementById('preview-overlay').classList.add('open');
+  document.getElementById('preview-content').innerHTML='<div style="text-align:center;padding:40px;color:#aaa">در حال بارگذاری...</div>';
+  try {
+    const res = await fetch('/api/archives/'+id);
+    const item = await res.json();
+    const statusLabels = { draft:'پیش‌نویس', sent:'ارسال شده', confirmed:'✅ تایید شده', pending_confirm:'⏳ در انتظار تایید' };
+    const statusColors = { draft:'#607d8b', sent:'#0288d1', confirmed:'#2e7d32', pending_confirm:'#e65100' };
+    const st = item.status || 'draft';
+    document.getElementById('preview-title').innerHTML = `بارنامه شماره <b>${item.barno}</b> — ${item.rig_name} &nbsp;<span style="font-size:12px;padding:2px 8px;border-radius:4px;background:${statusColors[st]};color:#fff">${statusLabels[st]||st}</span>`;
+
+    // نمایش اطلاعات pending edit
+    let pendingBanner = '';
+    if (item.status === 'pending_confirm' && item.pending_edit_data) {
+      pendingBanner = `<div style="background:#fff3e0;border:1.5px solid #f57f17;border-radius:6px;padding:10px 14px;margin-bottom:12px;font-family:Tahoma;font-size:12px;direction:rtl">
+        <b>⏳ ویرایش در انتظار تایید شما:</b> بارنامه توسط ${item.pending_edit_by||'?'} ویرایش شده. لطفاً تغییرات را بررسی کنید.
+        <div style="margin-top:8px;display:flex;gap:8px">
+          <button onclick="confirmArchive(${item.id})" style="padding:5px 14px;background:#2e7d32;color:#fff;border:none;border-radius:5px;cursor:pointer;font-family:Tahoma;font-size:12px">✅ تایید ویرایش</button>
+          <button onclick="rejectEdit(${item.id})" style="padding:5px 14px;background:#c62828;color:#fff;border:none;border-radius:5px;cursor:pointer;font-family:Tahoma;font-size:12px">❌ رد ویرایش</button>
+        </div>
+      </div>`;
+    }
+    if (item.status === 'confirmed') {
+      pendingBanner = `<div style="background:#e8f5e9;border:1.5px solid #2e7d32;border-radius:6px;padding:8px 14px;margin-bottom:12px;font-family:Tahoma;font-size:12px;direction:rtl">
+        ✅ این بارنامه توسط <b>${item.confirmed_by||'?'}</b> در تاریخ ${(item.confirmed_at||'').substring(0,16)} تایید شده است.
+      </div>`;
+    }
+
+    document.getElementById('preview-content').innerHTML = pendingBanner + buildPreviewHTML(item);
+  } catch(e) { document.getElementById('preview-content').innerHTML='<div style="color:#c62828;padding:20px">خطا در بارگذاری</div>'; }
+}
+
+function buildPreviewHTML(item) {
+  const d = item.data || {};
+  const veh = [d.cb_kamion?'کامیون':'',d.cb_keshti?'کشتی':'',d.cb_chaber?'چابر':'',d.cb_hava?'هواپیما':''].filter(Boolean).join('، ');
+  const cols = ['desc','qty','unit','reqno','box','palet','carton','other','len','wid','hgt'];
+  // همه ردیف‌ها رو نشون بده — حداقل ۸ ردیف
+  const savedRows = d.rows || [];
+  const minRows = Math.max(8, savedRows.length);
+  const rows = Array.from({length: minRows}, (_, i) => savedRows[i] || {});
+  return `<div style="background:#fff;width:29cm;margin:0 auto;font-family:Tahoma;font-size:10px;border:2px solid #000;direction:rtl">
+    <div style="display:flex;border-bottom:2px solid #000;height:70px">
+      <div style="flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center">
+        <div style="font-size:16px;font-weight:bold">سیستم مدیریت یکپارچه (IMS)</div>
+        <div style="font-size:12px;font-weight:bold;margin-top:4px">فرم بارنامه</div>
+      </div>
+    </div>
+    <div style="display:flex;border-bottom:1px solid #000;min-height:50px">
+      <div style="min-width:130px;border-left:1px solid #000;padding:4px 6px"><div style="font-weight:bold;font-size:10px">شماره بارنامه:</div><div style="font-size:22px;font-weight:bold;color:#cc0000;text-align:center">${item.barno}</div></div>
+      <div style="width:90px;border-left:1px solid #000;padding:4px 6px;font-size:10px"><div style="font-weight:bold">تاریخ تنظیم</div><div>${d.f_date||''}</div></div>
+      <div style="flex:1;border-left:1px solid #000;padding:4px 8px;display:flex;align-items:center;gap:8px;font-size:10px"><b>نوع وسیله:</b> ${veh||'-'}</div>
+      <div style="width:130px;border-left:1px solid #000;padding:4px 6px;font-size:10px"><div style="font-weight:bold">محل بارگیری:</div><div>${d.f_loadplace||''}</div></div>
+      <div style="width:120px;border-left:1px solid #000;padding:4px 6px;font-size:10px"><div style="font-weight:bold">محل تخلیه:</div><div>${d.f_unloadplace||''}</div></div>
+      <div style="width:100px;padding:4px 6px;font-size:10px"><div style="font-weight:bold">واحد دریافت:</div><div>${d.f_recvunit||''}</div></div>
+    </div>
+    <div style="border-bottom:1px solid #000;padding:3px 8px;font-weight:bold;font-size:11px;background:#fafafa">مشخصات وسیله نقلیه:</div>
+    <table style="width:100%;border-collapse:collapse;font-size:10px">
+      <thead><tr style="background:#f5f5f5">
+        <th style="border:1px solid #000;padding:3px;width:28px">ردیف</th>
+        <th style="border:1px solid #000;padding:3px">شرح کالا</th>
+        <th style="border:1px solid #000;padding:3px;width:50px">تعداد</th>
+        <th style="border:1px solid #000;padding:3px;width:60px">واحد سنجش</th>
+        <th style="border:1px solid #000;padding:3px;width:75px">شماره درخواست</th>
+        <th style="border:1px solid #000;padding:3px;width:40px">صندوق</th>
+        <th style="border:1px solid #000;padding:3px;width:40px">پالت</th>
+        <th style="border:1px solid #000;padding:3px;width:40px">کارتن</th>
+        <th style="border:1px solid #000;padding:3px;width:40px">......</th>
+        <th style="border:1px solid #000;padding:3px;width:40px">طول</th>
+        <th style="border:1px solid #000;padding:3px;width:40px">عرض</th>
+        <th style="border:1px solid #000;padding:3px;width:40px">ارتفاع</th>
+      </tr></thead>
+      <tbody>
+        ${rows.map((r,i)=>{
+          const ts = window.tableSettings || {};
+          const descAlign = ts.alignDesc || 'right';
+          const descDir = descAlign==='left'?'ltr':'rtl';
+          const otherAlign = ts.alignOther || 'center';
+          const ff = ts.fontFamily || 'Tahoma';
+          const fs = (ts.fontSize||'10')+'px';
+          const rh = (ts.rowHeight||'28')+'px';
+          return `<tr style="height:${rh}"><td style="border:1px solid #000;text-align:center;font-size:10px">${i+1}</td><td style="border:1px solid #000;padding:1px 6px;text-align:${descAlign};direction:${descDir};font-family:${ff};font-size:${fs}">${r.desc||''}</td><td style="border:1px solid #000;text-align:${otherAlign};font-family:${ff};font-size:${fs}">${r.qty||''}</td><td style="border:1px solid #000;text-align:${otherAlign};font-family:${ff};font-size:${fs}">${r.unit||''}</td><td style="border:1px solid #000;text-align:${otherAlign};font-family:${ff};font-size:${fs}">${r.reqno||''}</td><td style="border:1px solid #000;text-align:${otherAlign};font-family:${ff};font-size:${fs}">${r.box||''}</td><td style="border:1px solid #000;text-align:${otherAlign};font-family:${ff};font-size:${fs}">${r.palet||''}</td><td style="border:1px solid #000;text-align:${otherAlign};font-family:${ff};font-size:${fs}">${r.carton||''}</td><td style="border:1px solid #000;text-align:${otherAlign};font-family:${ff};font-size:${fs}">${r.other||''}</td><td style="border:1px solid #000;text-align:${otherAlign};font-family:${ff};font-size:${fs}">${r.len||''}</td><td style="border:1px solid #000;text-align:${otherAlign};font-family:${ff};font-size:${fs}">${r.wid||''}</td><td style="border:1px solid #000;text-align:${otherAlign};font-family:${ff};font-size:${fs}">${r.hgt||''}</td></tr>`;
+        }).join('')}
+      </tbody>
+    </table>
+    <div style="border-top:1px solid #000;border-bottom:1px solid #000;padding:4px 8px;display:flex;align-items:center;gap:8px;font-size:10px"><b>ملاحظات:</b>${d.f_notes||''}</div>
+    <div style="border-top:1.5px solid #000;display:flex;min-height:90px">
+      <div style="flex:1;border-left:1px solid #000;padding:5px 6px;font-size:10px"><div style="font-weight:bold;border-bottom:1px solid #eee;margin-bottom:3px">نام ارسال کننده:</div>${d.f_sender||''}<div>تاریخ: ${d.f_send_date||''} ساعت: ${d.f_send_time||''}</div></div>
+      <div style="flex:1;border-left:1px solid #000;padding:5px 6px;font-size:10px"><div style="font-weight:bold;border-bottom:1px solid #eee;margin-bottom:3px">نام راننده:</div>${d.f_driver||''}<div>ش.شناسایی: ${d.f_driver_id||''}</div></div>
+      <div style="flex:1;border-left:1px solid #000;padding:5px 6px;font-size:10px"><div style="font-weight:bold;border-bottom:1px solid #eee;margin-bottom:3px">مسئول لجستیک:</div>${d.f_logistics||''}</div>
+      <div style="flex:1;border-left:1px solid #000;padding:5px 6px;font-size:10px"><div style="font-weight:bold;border-bottom:1px solid #eee;margin-bottom:3px">نماینده حراست:</div>${d.f_guard||''}</div>
+      <div style="flex:1;padding:5px 6px;font-size:10px"><div style="font-weight:bold;border-bottom:1px solid #eee;margin-bottom:3px">دریافت کننده:</div>${d.f_receiver||''}<div>تاریخ دریافت: ${d.f_recv_date||''}</div></div>
+    </div>
+    <div style="border-top:2px solid #000;padding:5px 10px;font-family:Tahoma;font-size:10px;display:flex;justify-content:space-between;align-items:center">
+      <span style="font-weight:bold">توزیع نسخ:</span>
+      <span>نسخه اول &mdash; <b>سفید:</b> امور مالی</span>
+      <span>نسخه دوم &mdash; <b>سبز:</b> ارسال کننده</span>
+      <span>نسخه سوم &mdash; <b>آبی:</b> دریافت کننده کالا</span>
+      <span>نسخه چهارم &mdash; <b>صورتی:</b> حراست</span>
+      <span>نسخه پنجم &mdash; <b>زرد:</b> بایگانی / ترابری</span>
+    </div>
+  </div>`;
+}
+
+function closePreview() { document.getElementById('preview-overlay').classList.remove('open'); }
+
+function printPreview() {
+  const content = document.getElementById('preview-content').innerHTML;
+  const win = window.open('','_blank');
+  win.document.write(`<!DOCTYPE html><html dir="rtl"><head><meta charset="UTF-8"><style>body{margin:0;background:#fff}@page{margin:8mm;size:A4 landscape}</style></head><body>${content}</body></html>`);
+  win.document.close();
+  win.print();
+}
+
+function loadPreviewToForm() {
+  if (!previewArchiveId) return;
+  loadArchiveItem(previewArchiveId);
+  closePreview();
+}
+
+async function editArchiveItem(id) {
+  try {
+    const res = await fetch('/api/archives/'+id);
+    if (!res.ok) { alert('خطا در بارگذاری'); return; }
+    const item = await res.json();
+    if (!confirm('بارنامه شماره '+item.barno+' برای ویرایش بارگذاری شود؟')) return;
+    closeArchivePanel();
+    currentArchiveId = id;
+    document.getElementById('barno-val').textContent = item.barno;
+    document.getElementById('top-barno').textContent = item.barno + ' ✏';
+    document.getElementById('barno-rig-sub').textContent = item.rig_name;
+    // تنظیم تعداد ردیف‌ها
+    const rowCnt = Math.max(8, (item.data?.rows||[]).length);
+    if (window.buildRows) window.buildRows(rowCnt);
+    window.fillFormData && window.fillFormData(item.data);
+    window.applyTableSettingsToDOM && window.applyTableSettingsToDOM();
+    // دکمه ذخیره ویرایش
+    showEditSaveBar(id, item.barno);
+  } catch(e) { alert('خطا'); }
+}
+
+function showEditSaveBar(archId, barno) {
+  let bar = document.getElementById('edit-save-bar');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'edit-save-bar';
+    bar.style = 'position:fixed;bottom:0;left:0;right:0;background:#4a148c;color:#fff;padding:8px 20px;display:flex;align-items:center;justify-content:space-between;z-index:8000;font-family:Tahoma;font-size:12px';
+    document.body.appendChild(bar);
+  }
+  bar.innerHTML = `<span>✏ در حال ویرایش بارنامه شماره <b>${barno}</b></span><div style="display:flex;gap:10px"><button onclick="saveEditedArchive(${archId})" style="background:#fff;color:#4a148c;border:none;padding:6px 16px;border-radius:5px;cursor:pointer;font-family:Tahoma;font-weight:bold">💾 ذخیره ویرایش</button><button onclick="cancelEdit()" style="background:transparent;border:1px solid #aaa;color:#fff;padding:6px 12px;border-radius:5px;cursor:pointer;font-family:Tahoma">انصراف</button></div>`;
+  bar.style.display='flex';
+}
+
+async function saveEditedArchive(id) {
+  const data = window.collectFormData ? window.collectFormData() : {};
+  const res = await fetch('/api/archives/'+id, { method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify({data}) });
+  const result = await res.json();
+  if (res.ok) {
+    showAutoSaveInd(true);
+    cancelEdit();
+    if (result.status === 'pending_confirm') {
+      alert('✅ درخواست ویرایش ارسال شد. منتظر تایید دریافت‌کننده باشید.');
+    }
+  } else {
+    alert('❌ خطا: ' + result.error);
+  }
+}
+
+async function confirmArchive(id) {
+  if (!confirm('بارنامه تایید شود؟ پس از تایید، بارنامه قفل می‌شود.')) return;
+  const res = await fetch('/api/archives/'+id+'/confirm', { method:'POST', headers:{'Content-Type':'application/json'} });
+  const data = await res.json();
+  if (res.ok) {
+    showAutoSaveInd(true);
+    document.getElementById('autosave-ind').textContent = '✅ بارنامه تایید شد';
+    await searchArchive(true);
+  } else {
+    alert('❌ خطا: ' + data.error);
+  }
+}
+
+async function rejectEdit(id) {
+  const reason = prompt('دلیل رد ویرایش را وارد کنید (اختیاری):') ?? '';
+  const res = await fetch('/api/archives/'+id+'/reject-edit', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({ reason })
+  });
+  if (res.ok) {
+    document.getElementById('autosave-ind').textContent = '❌ ویرایش رد شد';
+    document.getElementById('autosave-ind').style.display = 'block';
+    setTimeout(() => document.getElementById('autosave-ind').style.display='none', 2000);
+    await searchArchive(true);
+  }
+}
+
+function cancelEdit() {
+  currentArchiveId = null;
+  const bar = document.getElementById('edit-save-bar');
+  if (bar) bar.style.display='none';
+  document.getElementById('top-barno').textContent = document.getElementById('top-barno').textContent.replace(' ✏','');
+}
+
+// ===== نمایش دکمه افزودن ردیف بعد از لاگین =====
+const _origShowApp = window.showApp;
+// در showApp باید add-row-btn نشون بده — این در showApp داخل script قبلیه، از اینجا patch می‌کنیم
+document.addEventListener('DOMContentLoaded', () => {
+  // بررسی هر 60 ثانیه برای نوتیف
+  setInterval(checkUnreadNotifs, 60000);
+
+  // autosave با هر تغییر در فرم
+  document.querySelectorAll('input[type=text], input[type=checkbox]').forEach(el => {
+    el.addEventListener('change', scheduleAutoSave);
+    el.addEventListener('input', scheduleAutoSave);
+  });
+  // delegate برای inputهای جدول که بعداً اضافه می‌شن
+  document.getElementById('goods-rows')?.addEventListener('input', scheduleAutoSave);
+  document.getElementById('goods-rows')?.addEventListener('change', scheduleAutoSave);
+});
+</script>
+<script>
+// ============================================================
+// ===== تنظیمات جدول =====
+// ============================================================
+let tableSettings = {
+  alignDesc: 'right',
+  alignOther: 'center',
+  fontFamily: 'Tahoma',
+  fontSize: '10',
+  rowHeight: '30'
+};
+
+function loadSettingsFromStorage() {
+  try {
+    const saved = localStorage.getItem('ims_table_settings');
+    if (saved) tableSettings = { ...tableSettings, ...JSON.parse(saved) };
+  } catch(e) {}
+}
+
+function saveSettingsToStorage() {
+  try { localStorage.setItem('ims_table_settings', JSON.stringify(tableSettings)); } catch(e) {}
+}
+
+function applyTableSettingsToDOM() {
+  const tbody = document.getElementById('goods-rows');
+  if (!tbody) return;
+  tbody.querySelectorAll('tr').forEach(tr => {
+    tr.style.height = tableSettings.rowHeight + 'px';
+    tr.querySelectorAll('td').forEach((td, idx) => {
+      const inp = td.querySelector('input');
+      if (inp) {
+        inp.style.fontFamily = tableSettings.fontFamily;
+        inp.style.fontSize = tableSettings.fontSize + 'px';
+        if (idx === 1) { // ستون شرح کالا (دومین td)
+          inp.style.textAlign = tableSettings.alignDesc;
+          inp.style.direction = tableSettings.alignDesc === 'left' ? 'ltr' : 'rtl';
+        } else {
+          inp.style.textAlign = tableSettings.alignOther;
+        }
+      }
+    });
+  });
+}
+
+function openSettingsPanel() {
+  document.getElementById('set-align-desc').value = tableSettings.alignDesc;
+  document.getElementById('set-align-other').value = tableSettings.alignOther;
+  document.getElementById('set-font-family').value = tableSettings.fontFamily;
+  document.getElementById('set-font-size').value = tableSettings.fontSize;
+  document.getElementById('set-font-size-val').textContent = tableSettings.fontSize + 'px';
+  document.getElementById('set-row-height').value = tableSettings.rowHeight;
+  document.getElementById('set-row-height-val').textContent = tableSettings.rowHeight + 'px';
+  updateSettingsPreview();
+  document.getElementById('settings-panel').classList.add('open');
+}
+
+function closeSettingsPanel() {
+  document.getElementById('settings-panel').classList.remove('open');
+}
+
+function updateSettingsPreview() {
+  const ff = document.getElementById('set-font-family').value;
+  const fs = document.getElementById('set-font-size').value + 'px';
+  const ad = document.getElementById('set-align-desc').value;
+  const ao = document.getElementById('set-align-other').value;
+  const prevDesc = document.getElementById('prev-desc');
+  const prevNum = document.getElementById('prev-num');
+  const prevUnit = document.getElementById('prev-unit');
+  if (prevDesc) { prevDesc.style.fontFamily = ff; prevDesc.style.fontSize = fs; prevDesc.style.textAlign = ad; }
+  if (prevNum) { prevNum.style.fontFamily = ff; prevNum.style.fontSize = fs; prevNum.style.textAlign = ao; }
+  if (prevUnit) { prevUnit.style.fontFamily = ff; prevUnit.style.fontSize = fs; prevUnit.style.textAlign = ao; }
+}
+
+// live preview
+['set-align-desc','set-align-other','set-font-family','set-font-size','set-row-height'].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener('input', updateSettingsPreview);
+  if (el) el.addEventListener('change', updateSettingsPreview);
+});
+
+function applySettings() {
+  tableSettings.alignDesc = document.getElementById('set-align-desc').value;
+  tableSettings.alignOther = document.getElementById('set-align-other').value;
+  tableSettings.fontFamily = document.getElementById('set-font-family').value;
+  tableSettings.fontSize = document.getElementById('set-font-size').value;
+  tableSettings.rowHeight = document.getElementById('set-row-height').value;
+  saveSettingsToStorage();
+  applyTableSettingsToDOM();
+  closeSettingsPanel();
+}
+
+// hook: بعد از buildRows تنظیمات رو اعمال کن
+const _origBuildRows = window._origBuildRows;
+// override توسط patch بعد از لود
+
+// ============================================================
+// ===== آرشیو بارنامه‌ها =====
+// ============================================================
+
+function collectFormData() {
+  const data = {};
+  // فیلدهای متنی
+  const textFields = ['f_date','f_loadplace','f_unloadplace','f_recvunit','f_notes',
+    'f_sender','f_send_date','f_load_end','f_send_time','f_send_date2',
+    'f_driver','f_driver_id','f_driver_sign','f_driver_date',
+    'f_logistics','f_log_sign','f_log_date',
+    'f_guard','f_guard_id','f_guard_sign','f_guard_date',
+    'f_receiver','f_recv_date','f_recv_time','f_recv_sign'];
+  textFields.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) data[id] = el.value;
+  });
+  // چک‌باکس‌ها
+  ['cb_kamion','cb_keshti','cb_chaber','cb_hava'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) data[id] = el.checked;
+  });
+  // ردیف‌های جدول — همه ردیف‌های موجود در DOM
+  data.rows = [];
+  const cols = ['desc','qty','unit','reqno','box','palet','carton','other','len','wid','hgt'];
+  const tbody = document.getElementById('goods-rows');
+  const totalRows = tbody ? tbody.querySelectorAll('tr').length : 8;
+  for (let i = 1; i <= totalRows; i++) {
+    const row = {};
+    cols.forEach(c => {
+      const el = document.querySelector('input[name="' + c + '_' + i + '"]');
+      row[c] = el ? el.value : '';
+    });
+    data.rows.push(row);
+  }
+  return data;
+}
+
+function fillFormData(data) {
+  if (!data) return;
+  const textFields = ['f_date','f_loadplace','f_unloadplace','f_recvunit','f_notes',
+    'f_sender','f_send_date','f_load_end','f_send_time','f_send_date2',
+    'f_driver','f_driver_id','f_driver_sign','f_driver_date',
+    'f_logistics','f_log_sign','f_log_date',
+    'f_guard','f_guard_id','f_guard_sign','f_guard_date',
+    'f_receiver','f_recv_date','f_recv_time','f_recv_sign'];
+  textFields.forEach(id => {
+    const el = document.getElementById(id);
+    if (el && data[id] !== undefined) el.value = data[id];
+  });
+  ['cb_kamion','cb_keshti','cb_chaber','cb_hava'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el && data[id] !== undefined) el.checked = data[id];
+  });
+  if (data.rows) {
+    const cols = ['desc','qty','unit','reqno','box','palet','carton','other','len','wid','hgt'];
+    // اگه تعداد ردیف‌های ذخیره‌شده بیشتر از ردیف‌های فعلیه، buildRows صدا بزن
+    const neededRows = data.rows.length;
+    if (window.buildRows && neededRows > 0) {
+      window.buildRows(Math.max(8, neededRows));
+    }
+    data.rows.forEach((row, idx) => {
+      const i = idx + 1;
+      cols.forEach(c => {
+        const el = document.querySelector('input[name="' + c + '_' + i + '"]');
+        if (el && row[c] !== undefined) el.value = row[c];
+      });
+    });
+  }
+}
+
+window.collectFormData = collectFormData;
+window.fillFormData = fillFormData;
+window.buildRows = buildRows;
+
+async function saveToArchive(barno, rigId, rigName) {
+  if (!barno || !rigId) return;
+  const data = collectFormData();
+  try {
+    await fetch('/api/archives', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ barno, rig_id: rigId, rig_name: rigName, data })
+    });
+  } catch(e) { console.error('خطا در ذخیره آرشیو:', e); }
+}
+
+async function openArchivePanel() {
+  document.getElementById('archive-panel').classList.add('open');
+  await populateRigFilter();
+  await searchArchive(true);
+}
+
+function closeArchivePanel() {
+  document.getElementById('archive-panel').classList.remove('open');
+}
+
+async function populateRigFilter() {
+  try {
+    const res = await fetch('/api/rigs');
+    const rigs = await res.json();
+    const sel = document.getElementById('arch-rig-filter');
+    sel.innerHTML = '<option value="">همه دکل‌ها</option>';
+    rigs.forEach(r => {
+      const opt = document.createElement('option');
+      opt.value = r.id;
+      opt.textContent = r.name;
+      sel.appendChild(opt);
+    });
+  } catch(e) {}
+}
+
+async function searchArchive(showAll) {
+  const tbody = document.getElementById('archive-tbody');
+  tbody.innerHTML = '<tr><td colspan="7" class="archive-empty">در حال جستجو...</td></tr>';
+  const q = showAll ? '' : document.getElementById('arch-search').value.trim();
+  const rigId = document.getElementById('arch-rig-filter').value;
+  let url = '/api/archives?';
+  if (q) url += 'q=' + encodeURIComponent(q) + '&';
+  if (rigId) url += 'rig_id=' + encodeURIComponent(rigId);
+  try {
+    const res = await fetch(url);
+    const rows = await res.json();
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="7" class="archive-empty">بارنامه‌ای یافت نشد</td></tr>';
+      return;
+    }
+    tbody.innerHTML = '';
+    const isAdmin = currentUser && currentUser.role === 'admin';
+    rows.forEach((row, idx) => {
+      const tr = document.createElement('tr');
+      const date = row.created_at ? row.created_at.substring(0,16).replace('T',' ') : '-';
+      const delBtn = isAdmin ? `<button class="btn-del-archive" onclick="deleteArchive(${row.id}, this)">حذف</button>` : '';
+      tr.innerHTML = `<td>${idx+1}</td><td><b>${row.barno}</b></td><td style="text-align:right;padding-right:8px">${row.rig_name}</td><td>${row.username}</td><td>${row.yard}</td><td style="direction:ltr">${date}</td><td><button class="btn-load-archive" onclick="loadArchiveItem(${row.id})">بارگذاری</button>${delBtn}</td>`;
+      tbody.appendChild(tr);
+    });
+  } catch(e) {
+    tbody.innerHTML = '<tr><td colspan="7" class="archive-empty">خطا در بارگذاری آرشیو</td></tr>';
+  }
+}
+
+async function loadArchiveItem(id) {
+  try {
+    const res = await fetch('/api/archives/' + id);
+    if (!res.ok) { alert('خطا در بارگذاری بارنامه'); return; }
+    const item = await res.json();
+    if (!confirm(`بارنامه شماره ${item.barno} بارگذاری شود؟\nاطلاعات فعلی فرم جایگزین خواهد شد.`)) return;
+    closeArchivePanel();
+    // نمایش شماره بارنامه
+    document.getElementById('barno-val').textContent = item.barno;
+    document.getElementById('top-barno').textContent = 'شماره: ' + item.barno;
+    document.getElementById('barno-rig-sub').textContent = item.rig_name;
+    // پر کردن فرم
+    fillFormData(item.data);
+    applyTableSettingsToDOM();
+  } catch(e) {
+    alert('خطا در بارگذاری بارنامه');
+  }
+}
+
+async function deleteArchive(id, btn) {
+  if (!confirm('این بارنامه از آرشیو حذف شود؟')) return;
+  try {
+    const res = await fetch('/api/archives/' + id, { method: 'DELETE' });
+    if (res.ok) {
+      const tr = btn.closest('tr');
+      if (tr) tr.remove();
+    } else {
+      alert('خطا در حذف');
+    }
+  } catch(e) { alert('خطا'); }
+}
+
+// ============================================================
+// ===== hook روی newBarnameh برای ذخیره خودکار =====
+// ============================================================
+document.addEventListener('DOMContentLoaded', function() {
+  loadSettingsFromStorage();
+  // patch روی newBarnameh
+  const origNew = window.newBarnameh;
+  if (origNew) {
+    window.newBarnameh = async function() {
+      // قبل از ایجاد بارنامه جدید، اگه شماره فعلی وجود داره ذخیره کن
+      const currentBarno = parseInt(document.getElementById('barno-val').textContent);
+      const rigSub = document.getElementById('barno-rig-sub').textContent;
+      const rigSel = document.getElementById('rig-select');
+      const rigId = rigSel ? rigSel.value : null;
+      if (currentBarno && !isNaN(currentBarno) && rigId) {
+        await saveToArchive(currentBarno, rigId, rigSub);
+      }
+      await origNew();
+      applyTableSettingsToDOM();
+    };
+  }
+});
+
+// ذخیره خودکار هنگام چاپ
+async function printAndSave() {
+  const barno = parseInt(document.getElementById('barno-val').textContent);
+  const rigId = document.getElementById('rig-select')?.value;
+  const rigSub = document.getElementById('barno-rig-sub').textContent;
+  if (barno && !isNaN(barno) && rigId) {
+    const data = window.collectFormData ? window.collectFormData() : {};
+    await fetch('/api/archives', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({barno, rig_id:rigId, rig_name:rigSub, data}) });
+    showAutoSaveInd(true);
+  }
+  const ver = document.getElementById('print-version-select')?.value || '';
+  const overlay = document.getElementById('wm-overlay-table');
+  const txt = document.getElementById('wm-diagonal-text');
+  if (overlay && txt) {
+    if (ver) {
+      txt.textContent = ver;
+      // اندازه فونت متناسب با جدول
+      const zone = document.getElementById('goods-table-zone');
+      if (zone) {
+        const w = zone.offsetWidth, h = zone.offsetHeight;
+        const diag = Math.sqrt(w*w + h*h);
+        txt.style.fontSize = Math.min(diag / Math.max(ver.length, 4) * 0.9, 100) + 'px';
+      }
+      overlay.style.display = 'flex';
+    } else {
+      overlay.style.display = 'none';
+    }
+  }
+  window.print();
+  setTimeout(() => { if (overlay) overlay.style.display = 'none'; }, 1000);
+}
+
+window.addEventListener('beforeprint', async function() {
+  const currentBarno = parseInt(document.getElementById('barno-val').textContent);
+  const rigSub = document.getElementById('barno-rig-sub').textContent;
+  const rigSel = document.getElementById('rig-select');
+  const rigId = rigSel ? rigSel.value : null;
+  if (currentBarno && !isNaN(currentBarno) && rigId) {
+    await saveToArchive(currentBarno, rigId, rigSub);
+  }
+});
+
+// Enter در جستجوی آرشیو
+document.addEventListener('DOMContentLoaded', function() {
+  const archSearch = document.getElementById('arch-search');
+  if (archSearch) archSearch.addEventListener('keydown', e => { if (e.key === 'Enter') searchArchive(); });
+});
+</script>
+</body>
